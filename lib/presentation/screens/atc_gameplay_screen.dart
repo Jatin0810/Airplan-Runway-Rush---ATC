@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import '../../core/audio/atc_sound_manager.dart';
@@ -7,6 +8,7 @@ import '../../core/theme/theme_provider.dart';
 import '../../data/models/airport.dart';
 import '../../data/models/level_data.dart';
 import '../../data/repositories/airport_repository.dart';
+import '../../data/repositories/classic_airport_generator.dart';
 import '../../data/repositories/level_repository.dart';
 import '../../game/indian_atc_game.dart';
 import '../widgets/atc_pause_dialog.dart';
@@ -18,19 +20,22 @@ class AtcGameplayScreen extends StatefulWidget {
   final AirportData airport;
   final GameMode gameMode;
   final LevelData? levelData;
+  final bool isStageChallenge;
 
   const AtcGameplayScreen({
     super.key,
     required this.airport,
     this.gameMode = GameMode.classic,
     this.levelData,
+    this.isStageChallenge = false,
   });
 
   @override
   State<AtcGameplayScreen> createState() => _AtcGameplayScreenState();
 }
 
-class _AtcGameplayScreenState extends State<AtcGameplayScreen> {
+class _AtcGameplayScreenState extends State<AtcGameplayScreen> with WidgetsBindingObserver {
+  late AirportData _activeAirport;
   late IndianAtcGame _game;
   bool _isGameInitialized = false;
   bool _isPaused = false;
@@ -38,8 +43,47 @@ class _AtcGameplayScreenState extends State<AtcGameplayScreen> {
 
   final ValueNotifier<int> _currentLandings = ValueNotifier<int>(0);
   final ValueNotifier<int> _currentScore = ValueNotifier<int>(0);
-  final ValueNotifier<String> _activeAtcBroadcast =
-      ValueNotifier<String>('Bombay Approach, radar contact established.');
+  late final ValueNotifier<String> _activeAtcBroadcast;
+  Timer? _broadcastDismissTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _activeAirport = widget.airport;
+    _activeAtcBroadcast = ValueNotifier<String>(
+      '${_activeAirport.city.split(',').first.trim()} Approach, radar contact established.',
+    );
+    WidgetsBinding.instance.addObserver(this);
+    _scheduleBroadcastDismiss();
+  }
+
+  void _scheduleBroadcastDismiss() {
+    _broadcastDismissTimer?.cancel();
+    _broadcastDismissTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) {
+        _activeAtcBroadcast.value = '';
+      }
+    });
+  }
+
+  void _showTransientBroadcast(String message) {
+    _activeAtcBroadcast.value = message;
+    if (message.trim().isNotEmpty) {
+      _scheduleBroadcastDismiss();
+    } else {
+      _broadcastDismissTimer?.cancel();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if ((state == AppLifecycleState.paused || state == AppLifecycleState.inactive) &&
+        _isGameInitialized &&
+        !_game.isGameOver &&
+        !_isPaused) {
+      _pauseGame();
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -55,6 +99,9 @@ class _AtcGameplayScreenState extends State<AtcGameplayScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _broadcastDismissTimer?.cancel();
+    AtcSoundManager().stopAllAudio();
     _currentLandings.dispose();
     _currentScore.dispose();
     _activeAtcBroadcast.dispose();
@@ -62,18 +109,21 @@ class _AtcGameplayScreenState extends State<AtcGameplayScreen> {
   }
 
   void _initializeGame(RadarTheme theme) {
+    final effectiveTheme =
+        (widget.gameMode == GameMode.level && (widget.levelData?.isNightOps ?? false))
+            ? const TacticalNightRadarTheme()
+            : theme;
     _game = IndianAtcGame(
-      airport: widget.airport,
-      theme: theme,
+      airport: _activeAirport,
+      theme: effectiveTheme,
       gameMode: widget.gameMode,
       levelData: widget.levelData,
+      isStageChallenge: widget.isStageChallenge,
       onStatsChanged: (landings, score) {
         _currentLandings.value = landings;
         _currentScore.value = score;
       },
-      onAtcRadioBroadcast: (message) {
-        _activeAtcBroadcast.value = message;
-      },
+      onAtcRadioBroadcast: _showTransientBroadcast,
       onGameOver: (reason) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) {
@@ -89,7 +139,7 @@ class _AtcGameplayScreenState extends State<AtcGameplayScreen> {
               stars: stars,
               reason: widget.gameMode == GameMode.level
                   ? 'Sector mission objective achieved!'
-                  : 'Outstanding radar control distinction!',
+                  : 'Stage ${_activeAirport.stageNumber} target completed!',
             );
           }
         });
@@ -131,11 +181,19 @@ class _AtcGameplayScreenState extends State<AtcGameplayScreen> {
   }
 
   void _restartGame() {
+    _broadcastDismissTimer?.cancel();
+    AtcSoundManager().stopAllAudio();
+    if (widget.gameMode == GameMode.classic && !widget.isStageChallenge) {
+      _activeAirport = ClassicAirportGenerator.generate();
+    }
     _currentLandings.value = 0;
     _currentScore.value = 0;
     _isPaused = false;
     final theme = RadarThemeScope.of(context);
     _initializeGame(theme);
+    _showTransientBroadcast(
+      '${_activeAirport.city.split(',').first.trim()} Approach, radar contact established.',
+    );
     setState(() {});
   }
 
@@ -147,7 +205,7 @@ class _AtcGameplayScreenState extends State<AtcGameplayScreen> {
       barrierColor: Colors.black.withValues(alpha: 0.65),
       builder: (ctx) => AtcPauseDialog(
         theme: theme,
-        airport: widget.airport,
+        airport: _activeAirport,
         landings: _currentLandings.value,
         score: _currentScore.value,
         activeAircraftCount: _game.aircraftList.length,
@@ -181,12 +239,20 @@ class _AtcGameplayScreenState extends State<AtcGameplayScreen> {
         gameMode: widget.gameMode,
         isVictory: isVictory,
         stars: stars,
-        landings: _currentLandings.value,
-        score: _currentScore.value,
+        landings: _game.planesLanded,
+        score: _game.currentScore,
+        helicoptersLanded: _game.helicoptersLanded,
+        warnings: _game.warningsReceived,
+        previousBest: _game.previousClassicBest,
+        layoutSeed: _activeAirport.layoutSeed,
         statusReason: reason,
         onRetry: () {
           Navigator.pop(ctx);
           _restartGame();
+        },
+        onMainMenu: () {
+          Navigator.pop(ctx);
+          Navigator.pop(context);
         },
         onNextStage: () {
           Navigator.pop(ctx);
@@ -209,13 +275,16 @@ class _AtcGameplayScreenState extends State<AtcGameplayScreen> {
               Navigator.pop(context); // Campaign finished!
             }
           } else {
-            final nextStageIndex = widget.airport.stageNumber;
+            final nextStageIndex = _activeAirport.stageNumber;
             if (nextStageIndex < AirportRepository.stages.length) {
               final nextAirport = AirportRepository.stages[nextStageIndex];
               Navigator.pushReplacement(
                 context,
                 MaterialPageRoute(
-                  builder: (_) => AtcGameplayScreen(airport: nextAirport),
+                  builder: (_) => AtcGameplayScreen(
+                    airport: nextAirport,
+                    isStageChallenge: widget.isStageChallenge,
+                  ),
                 ),
               );
             } else {
@@ -228,14 +297,22 @@ class _AtcGameplayScreenState extends State<AtcGameplayScreen> {
   }
 
   void _openThemeSelector() {
+    final wasAlreadyPaused = _isPaused;
+    if (!wasAlreadyPaused && !_game.isGameOver) {
+      _game.pauseGame();
+    }
     showModalBottomSheet(
       context: context,
+      isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => const RadarThemeDialog(),
     ).then((_) {
       if (mounted) {
         final newTheme = RadarThemeScope.of(context);
         _game.updateTheme(newTheme);
+        if (!wasAlreadyPaused && !_game.isGameOver) {
+          _game.resumeGame();
+        }
       }
     });
   }
@@ -243,7 +320,7 @@ class _AtcGameplayScreenState extends State<AtcGameplayScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = RadarThemeScope.of(context);
-    final targetLandings = widget.levelData?.targetLandings ?? widget.airport.targetLandings;
+    final targetLandings = widget.levelData?.targetLandings ?? _activeAirport.targetLandings;
 
     return Scaffold(
       backgroundColor: theme.airspaceBackground,
@@ -261,44 +338,78 @@ class _AtcGameplayScreenState extends State<AtcGameplayScreen> {
               onPanEnd: (_) {
                 _game.handlePanEnd();
               },
+              onPanCancel: () {
+                _game.handlePanCancel();
+              },
               child: GameWidget(game: _game),
             ),
           ),
 
-          // 2. Top Tactical HUD Bar
+          // 2. Top Tactical HUD Bar + Compact Non-Blocking ATC Radio Ticker
           Positioned(
             top: 0,
             left: 0,
             right: 0,
-            child: ValueListenableBuilder<int>(
-              valueListenable: _currentLandings,
-              builder: (context, landings, _) {
-                return ValueListenableBuilder<int>(
-                  valueListenable: _currentScore,
-                  builder: (context, score, _) {
-                    return AtcTacticalBar(
-                      airport: widget.airport,
-                      theme: theme,
-                      gameMode: widget.gameMode,
-                      levelNumber: widget.levelData?.levelNumber,
-                      targetLandings: targetLandings,
-                      currentLandings: landings,
-                      currentScore: score,
-                      gameSpeed: _gameSpeed,
-                      isPaused: _isPaused,
-                      onSpeedPressed: _toggleSpeed,
-                      onPausePressed: _togglePause,
-                      onThemePressed: _openThemeSelector,
-                      onToggleLightDark: () {
-                        final controller = RadarThemeScope.controllerOf(context);
-                        controller.toggleLightDarkMode();
-                        _game.updateTheme(controller.theme);
-                        setState(() {});
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ValueListenableBuilder<int>(
+                  valueListenable: _currentLandings,
+                  builder: (context, landings, _) {
+                    return ValueListenableBuilder<int>(
+                      valueListenable: _currentScore,
+                      builder: (context, score, _) {
+                        return AtcTacticalBar(
+                          airport: _activeAirport,
+                          theme: theme,
+                          gameMode: widget.gameMode,
+                          isStageChallenge: widget.isStageChallenge,
+                          levelNumber: widget.levelData?.levelNumber,
+                          targetLandings: targetLandings,
+                          currentLandings: landings,
+                          currentScore: score,
+                          showWind: widget.gameMode == GameMode.level &&
+                              (widget.levelData?.hasWindShift ?? false),
+                          isWindReversed: _game.reversedRunwayIds.isNotEmpty,
+                          onThemePressed: _openThemeSelector,
+                        );
                       },
                     );
                   },
-                );
-              },
+                ),
+                IgnorePointer(
+                  child: ValueListenableBuilder<String>(
+                    valueListenable: _activeAtcBroadcast,
+                    builder: (context, message, _) {
+                      if (message.trim().isEmpty) {
+                        return const SizedBox.shrink();
+                      }
+                      return Container(
+                        margin: const EdgeInsets.only(top: 4, left: 16, right: 16),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.62),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: theme.accentColor.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Text(
+                          message,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.94),
+                            fontFamily: 'monospace',
+                            fontSize: 10,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
           ),
 

@@ -1,14 +1,21 @@
 import 'package:flutter/material.dart';
+import '../../core/audio/atc_sound_manager.dart';
 import '../../core/theme/theme_provider.dart';
 
-/// Reusable modal sheet to hot-swap radar themes in real-time.
-class RadarThemeDialog extends StatelessWidget {
+/// Settings modal sheet housing the Light/Dark toggle, Radar Themes, and Audio switch.
+class RadarThemeDialog extends StatefulWidget {
   const RadarThemeDialog({super.key});
 
+  @override
+  State<RadarThemeDialog> createState() => _RadarThemeDialogState();
+}
+
+class _RadarThemeDialogState extends State<RadarThemeDialog> {
   @override
   Widget build(BuildContext context) {
     final themeController = RadarThemeScope.controllerOf(context);
     final activeTheme = themeController.theme;
+    final sound = AtcSoundManager();
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -27,13 +34,13 @@ class RadarThemeDialog extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'SELECT RADAR THEME',
+                  'SETTINGS',
                   style: TextStyle(
                     color: activeTheme.accentColor,
-                    fontSize: 14,
+                    fontSize: 15,
                     fontFamily: 'monospace',
                     fontWeight: FontWeight.bold,
-                    letterSpacing: 1.0,
+                    letterSpacing: 1.1,
                   ),
                 ),
                 IconButton(
@@ -44,60 +51,168 @@ class RadarThemeDialog extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-            ...themeController.availableThemes.map((themeOption) {
-              final isSelected = activeTheme.name == themeOption.name;
-              return Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? themeOption.accentColor.withValues(alpha: 0.15)
-                      : themeOption.airspaceBackground,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(
-                    color: isSelected
-                        ? themeOption.accentColor
-                        : themeOption.hudBorder,
-                    width: isSelected ? 1.8 : 1.0,
+            const SizedBox(height: 12),
+
+            // Quick Light / Dark (Moon) & Audio switches inside Settings
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: activeTheme.airspaceBackground.withValues(alpha: 0.65),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: activeTheme.hudBorder),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: () {
+                        themeController.toggleLightDarkMode();
+                        setState(() {});
+                      },
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Row(
+                          children: [
+                            Icon(
+                              activeTheme.isLightMode
+                                  ? Icons.light_mode_rounded
+                                  : Icons.dark_mode_rounded,
+                              size: 18,
+                              color: activeTheme.accentColor,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                activeTheme.isLightMode ? 'Light Mode' : 'Dark Mode',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: activeTheme.textPrimary,
+                                  fontFamily: 'monospace',
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
+                  Container(width: 1, height: 24, color: activeTheme.hudBorder),
+                  const SizedBox(width: 10),
+                  InkWell(
+                    onTap: () {
+                      setState(() {
+                        sound.setMuted(!sound.isMuted);
+                      });
+                    },
+                    borderRadius: BorderRadius.circular(8),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            sound.isMuted
+                                ? Icons.volume_off_rounded
+                                : Icons.volume_up_rounded,
+                            size: 18,
+                            color: activeTheme.accentColor,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            sound.isMuted ? 'Muted' : 'Sound On',
+                            style: TextStyle(
+                              color: activeTheme.textPrimary,
+                              fontFamily: 'monospace',
+                              fontWeight: FontWeight.bold,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            Text(
+              'MAP & RADAR STYLE',
+              style: TextStyle(
+                color: activeTheme.textSecondary,
+                fontSize: 10,
+                fontFamily: 'monospace',
+                fontWeight: FontWeight.bold,
+                letterSpacing: 0.9,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: themeController.availableThemes.map((themeOption) {
+                    final isSelected = activeTheme.name == themeOption.name;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Material(
+                        color: isSelected
+                            ? themeOption.accentColor.withValues(alpha: 0.15)
+                            : themeOption.airspaceBackground,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          side: BorderSide(
+                            color: isSelected
+                                ? themeOption.accentColor
+                                : themeOption.hudBorder,
+                            width: isSelected ? 1.8 : 1.0,
+                          ),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: ListTile(
+                          dense: true,
+                          leading: Container(
+                            width: 22,
+                            height: 22,
+                            decoration: BoxDecoration(
+                              color: themeOption.airspaceBackground,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: themeOption.accentColor, width: 2),
+                            ),
+                          ),
+                          title: Text(
+                            themeOption.name,
+                            style: TextStyle(
+                              color: themeOption.textPrimary,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12.5,
+                              fontFamily: 'monospace',
+                            ),
+                          ),
+                          subtitle: Text(
+                            themeOption.description,
+                            style: TextStyle(
+                              color: themeOption.textSecondary,
+                              fontSize: 10.5,
+                            ),
+                          ),
+                          trailing: isSelected
+                              ? Icon(Icons.check_circle, color: themeOption.accentColor, size: 18)
+                              : null,
+                          onTap: () {
+                            themeController.setTheme(themeOption);
+                            Navigator.pop(context);
+                          },
+                        ),
+                      ),
+                    );
+                  }).toList(),
                 ),
-                child: ListTile(
-                  dense: true,
-                  leading: Container(
-                    width: 24,
-                    height: 24,
-                    decoration: BoxDecoration(
-                      color: themeOption.airspaceBackground,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: themeOption.accentColor, width: 2),
-                    ),
-                  ),
-                  title: Text(
-                    themeOption.name,
-                    style: TextStyle(
-                      color: themeOption.textPrimary,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
-                      fontFamily: 'monospace',
-                    ),
-                  ),
-                  subtitle: Text(
-                    themeOption.description,
-                    style: TextStyle(
-                      color: themeOption.textSecondary,
-                      fontSize: 11,
-                    ),
-                  ),
-                  trailing: isSelected
-                      ? Icon(Icons.check_circle, color: themeOption.accentColor, size: 20)
-                      : null,
-                  onTap: () {
-                    themeController.setTheme(themeOption);
-                    Navigator.pop(context);
-                  },
-                ),
-              );
-            }),
+              ),
+            ),
           ],
         ),
       ),

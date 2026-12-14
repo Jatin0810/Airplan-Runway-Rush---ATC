@@ -65,7 +65,148 @@ class CatmullRomSplineUtil {
     return smoothed;
   }
 
-  /// Builds an ultra-smooth Flutter Path through points using midpoint quadratic Bézier splines
+  /// Appends a raw touch sample onto [path] while filtering sub-5px pixel tremor,
+  /// rejecting tiny accidental backtrack spikes, softly fairing staircase noise,
+  /// and cleanly subdividing fast finger swipes into even curve points.
+  static void appendFilteredTouchPoint(
+    List<Offset> path,
+    Offset planePos,
+    Offset newPoint, {
+    double minStep = 5.2,
+    double maxChord = 14.0,
+  }) {
+    if (path.isEmpty) {
+      path.add(newPoint);
+      return;
+    }
+
+    final pLast = path.last;
+    final stepVec = newPoint - pLast;
+    final stepDist = stepVec.distance;
+    if (stepDist < minStep) return;
+
+    // Reject tiny <12px jitter spikes that jerk sharply backward (>123 deg)
+    if (path.length >= 2 && stepDist < 12.0) {
+      final pPrev = path[path.length - 2];
+      final prevVec = pLast - pPrev;
+      final prevDist = prevVec.distance;
+      if (prevDist > 0.5) {
+        final cosTheta =
+            (prevVec.dx * stepVec.dx + prevVec.dy * stepVec.dy) / (prevDist * stepDist);
+        if (cosTheta < -0.55) {
+          return;
+        }
+      }
+    }
+
+    // Subdivide long fast-swipe jumps into smooth evenly spaced waypoints
+    if (stepDist > maxChord) {
+      final segments = (stepDist / 11.0).ceil();
+      for (int s = 1; s < segments; s++) {
+        final t = s / segments;
+        path.add(Offset(pLast.dx + stepVec.dx * t, pLast.dy + stepVec.dy * t));
+      }
+      path.add(newPoint);
+      return;
+    }
+
+    // Subtle real-time Laplacian fairing on previous interior vertex removes
+    // 1-3px screen-pixel staircase jitter while keeping curves faithful.
+    if (path.length >= 2) {
+      final pPrev = path[path.length - 2];
+      final prevDist = (pLast - pPrev).distance;
+      if (prevDist < 20.0) {
+        final midX = (pPrev.dx + newPoint.dx) * 0.5;
+        final midY = (pPrev.dy + newPoint.dy) * 0.5;
+        path[path.length - 1] = Offset(
+          pLast.dx + (midX - pLast.dx) * 0.24,
+          pLast.dy + (midY - pLast.dy) * 0.24,
+        );
+      }
+    }
+
+    path.add(newPoint);
+  }
+
+  /// Computes a smooth runway/helipad tail without abrupt jumps on finger lift.
+  static List<Offset> finalizeLandingTail({
+    required List<Offset> drawnPoints,
+    required Offset targetPos,
+    required double targetHeading,
+    required bool isHelicopter,
+  }) {
+    final result = List<Offset>.from(drawnPoints);
+    final forward = Offset(cos(targetHeading), sin(targetHeading));
+
+    if (!isHelicopter) {
+      // Trim only points drawn notably past the runway threshold down the strip
+      while (result.length > 1) {
+        final pt = result.last;
+        final past = (pt.dx - targetPos.dx) * forward.dx +
+            (pt.dy - targetPos.dy) * forward.dy;
+        if (past > 10.0) {
+          result.removeLast();
+        } else {
+          break;
+        }
+      }
+    }
+
+    if (result.isEmpty) {
+      result.add(targetPos);
+      return result;
+    }
+
+    final last = result.last;
+    final gap = (targetPos - last).distance;
+    if (gap > 8.0) {
+      if (!isHelicopter && gap > 14.0) {
+        final preThreshold = targetPos - forward * (gap * 0.45);
+        final midpoint = Offset(
+          (last.dx + targetPos.dx) * 0.5,
+          (last.dy + targetPos.dy) * 0.5,
+        );
+        final bridge = Offset.lerp(midpoint, preThreshold, 0.55)!;
+        if ((bridge - last).distance >= 5.0 && (targetPos - bridge).distance >= 5.0) {
+          result.add(bridge);
+        }
+      }
+      result.add(targetPos);
+    }
+    return result;
+  }
+
+  /// Walks along [pos, ...path] by [lookAheadDist] px to return a smooth
+  /// pure-pursuit target so aircraft steer gracefully through curves without jitter.
+  static Offset computeLookAheadTarget(
+    Offset pos,
+    List<Offset> path,
+    double lookAheadDist,
+  ) {
+    if (path.isEmpty) return pos;
+    double remaining = lookAheadDist;
+    Offset prev = pos;
+
+    for (final pt in path) {
+      final dx = pt.dx - prev.dx;
+      final dy = pt.dy - prev.dy;
+      final segLen = sqrt(dx * dx + dy * dy);
+      if (segLen < 0.001) {
+        prev = pt;
+        continue;
+      }
+      if (segLen >= remaining) {
+        final t = remaining / segLen;
+        return Offset(prev.dx + dx * t, prev.dy + dy * t);
+      }
+      remaining -= segLen;
+      prev = pt;
+    }
+    return path.last;
+  }
+
+  /// Builds a C1-smooth continuous midpoint quadratic Bézier Flutter Path
+  /// from [startPos] through all [points] (no polygonal snaps or loops).
   static Path buildSmoothSplinePath(Offset startPos, List<Offset> points) {
     final path = Path()..moveTo(startPos.dx, startPos.dy);
     if (points.isEmpty) return path;
@@ -75,16 +216,17 @@ class CatmullRomSplineUtil {
       return path;
     }
 
-    final allPoints = [startPos, ...points];
-    for (int i = 0; i < allPoints.length - 1; i++) {
+    final allPoints = <Offset>[startPos, ...points];
+    final firstMid = Offset(
+      (allPoints[0].dx + allPoints[1].dx) * 0.5,
+      (allPoints[0].dy + allPoints[1].dy) * 0.5,
+    );
+    path.lineTo(firstMid.dx, firstMid.dy);
+    for (int i = 1; i < allPoints.length - 1; i++) {
       final p0 = allPoints[i];
       final p1 = allPoints[i + 1];
-      final mid = Offset((p0.dx + p1.dx) / 2, (p0.dy + p1.dy) / 2);
-      if (i == 0) {
-        path.lineTo(mid.dx, mid.dy);
-      } else {
-        path.quadraticBezierTo(p0.dx, p0.dy, mid.dx, mid.dy);
-      }
+      final mid = Offset((p0.dx + p1.dx) * 0.5, (p0.dy + p1.dy) * 0.5);
+      path.quadraticBezierTo(p0.dx, p0.dy, mid.dx, mid.dy);
     }
     path.lineTo(allPoints.last.dx, allPoints.last.dy);
     return path;
@@ -112,6 +254,12 @@ class CatmullRomSplineUtil {
       return targetHeading;
     }
     return normalizeAngle(currentHeading + diff.sign * maxTurnRate);
+  }
+
+  /// Smooth angular interpolation (slerp) between two angles with shortest path wrapping.
+  static double lerpAngle(double a, double b, double t) {
+    final diff = normalizeAngle(b - a);
+    return normalizeAngle(a + diff * t.clamp(0.0, 1.0));
   }
 }
 

@@ -260,6 +260,16 @@ class AtcSoundManager {
     } catch (_) {}
   }
 
+  void stopAllAudio() {
+    _isTtsSpeaking = false;
+    try {
+      _tts.stop();
+      _sfxPlayer.stop().catchError((_) {});
+      _alertPlayer.stop().catchError((_) {});
+      _touchdownPlayer.stop().catchError((_) {});
+    } catch (_) {}
+  }
+
   /// Builds a dynamic bilingual radio phrase for ATC clearance.
   String buildClearanceCallout({
     required String airline,
@@ -287,11 +297,13 @@ class AtcSoundManager {
   String buildTouchdownCallout({
     required String airline,
     required String flightNumber,
+    String city = 'Mumbai',
   }) {
     if (isHindiVoice) {
       return '$airline $flightNumber, सफल लैंडिंग। स्वागत है।';
     } else {
-      return '$airline $flightNumber, touchdown confirmed. Welcome to Mumbai!';
+      final cleanCity = city.split(',').first.trim();
+      return '$airline $flightNumber, touchdown confirmed. Welcome to $cleanCity!';
     }
   }
 

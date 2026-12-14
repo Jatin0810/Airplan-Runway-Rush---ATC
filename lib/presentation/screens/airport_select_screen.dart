@@ -61,7 +61,10 @@ class AirportSelectScreen extends StatelessWidget {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (_) => AtcGameplayScreen(airport: airport),
+                      builder: (_) => AtcGameplayScreen(
+                        airport: airport,
+                        isStageChallenge: true,
+                      ),
                     ),
                   );
                 },
@@ -73,55 +76,61 @@ class AirportSelectScreen extends StatelessWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: theme.accentColor.withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(6),
-                                  border: Border.all(
-                                    color: theme.accentColor.withValues(alpha: 0.4),
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
                                   ),
-                                ),
-                                child: Text(
-                                  airport.iata,
-                                  style: TextStyle(
-                                    color: theme.accentColor,
-                                    fontFamily: 'monospace',
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
+                                  decoration: BoxDecoration(
+                                    color: theme.accentColor.withValues(alpha: 0.15),
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(
+                                      color: theme.accentColor.withValues(alpha: 0.4),
+                                    ),
                                   ),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'STAGE ${airport.stageNumber}: ${airport.city}',
+                                  child: Text(
+                                    airport.iata,
                                     style: TextStyle(
-                                      color: theme.textPrimary,
+                                      color: theme.accentColor,
+                                      fontFamily: 'monospace',
                                       fontWeight: FontWeight.bold,
-                                      fontSize: 13,
-                                      fontFamily: 'monospace',
+                                      fontSize: 14,
                                     ),
                                   ),
-                                  Text(
-                                    airport.code,
-                                    style: TextStyle(
-                                      color: theme.textSecondary,
-                                      fontSize: 11,
-                                      fontFamily: 'monospace',
-                                    ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'STAGE ${airport.stageNumber}: ${airport.city}',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: theme.textPrimary,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                          fontFamily: 'monospace',
+                                        ),
+                                      ),
+                                      Text(
+                                        airport.code,
+                                        style: TextStyle(
+                                          color: theme.textSecondary,
+                                          fontSize: 11,
+                                          fontFamily: 'monospace',
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
-                            ],
+                                ),
+                              ],
+                            ),
                           ),
+                          const SizedBox(width: 8),
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 8,
@@ -159,15 +168,21 @@ class AirportSelectScreen extends StatelessWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'TARGET LANDINGS: ${airport.targetLandings}',
-                            style: TextStyle(
-                              color: theme.textSecondary,
-                              fontSize: 10.5,
-                              fontFamily: 'monospace',
+                          Expanded(
+                            child: Text(
+                              'TARGET LANDINGS: ${airport.targetLandings}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: theme.textSecondary,
+                                fontSize: 10.5,
+                                fontFamily: 'monospace',
+                              ),
                             ),
                           ),
+                          const SizedBox(width: 8),
                           Row(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
                                 'OPEN RADAR',

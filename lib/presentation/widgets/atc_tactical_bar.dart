@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import '../../core/theme/atc_colors.dart';
 import '../../core/theme/radar_theme.dart';
@@ -10,11 +11,14 @@ class AtcTacticalBar extends StatelessWidget {
   final AirportData airport;
   final RadarTheme theme;
   final GameMode gameMode;
+  final bool isStageChallenge;
   final int? levelNumber;
   final int targetLandings;
   final int currentLandings;
   final int currentScore;
   final double gameSpeed;
+  final bool showWind;
+  final bool isWindReversed;
   final VoidCallback onThemePressed;
   final VoidCallback? onToggleLightDark;
   final VoidCallback? onPausePressed;
@@ -26,11 +30,14 @@ class AtcTacticalBar extends StatelessWidget {
     required this.airport,
     required this.theme,
     this.gameMode = GameMode.classic,
+    this.isStageChallenge = false,
     this.levelNumber,
     required this.targetLandings,
     required this.currentLandings,
     required this.currentScore,
     this.gameSpeed = 1.0,
+    this.showWind = false,
+    this.isWindReversed = false,
     required this.onThemePressed,
     this.onToggleLightDark,
     this.onPausePressed,
@@ -40,7 +47,11 @@ class AtcTacticalBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isClassic = gameMode == GameMode.classic;
+    final isClassicEndless = gameMode == GameMode.classic && !isStageChallenge;
+    final cityLabel = airport.city.split(',').first.trim().toUpperCase();
+    final headerText = gameMode == GameMode.level && levelNumber != null
+        ? 'LEVEL $levelNumber • $cityLabel'
+        : cityLabel;
 
     return Container(
       decoration: BoxDecoration(
@@ -56,213 +67,140 @@ class AtcTacticalBar extends StatelessWidget {
           ),
         ],
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       child: SafeArea(
         bottom: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // Row 1: Airport / Level Code, Live Blinker, Wind, Speed & Actions
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: AtcColors.ilsActiveGreen,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      isClassic
-                          ? '${airport.code} / ${airport.iata}'
-                          : 'LVL $levelNumber • ${airport.iata}',
-                      style: TextStyle(
-                        color: theme.accentColor,
-                        fontFamily: 'monospace',
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                        letterSpacing: 1.1,
-                      ),
-                    ),
-                  ],
-                ),
-                Text(
-                  'WIND ${airport.windHeadingDeg.toInt()}° / ${airport.windSpeedKnots.toInt()}KT',
-                  style: TextStyle(
-                    color: theme.textSecondary,
-                    fontFamily: 'monospace',
-                    fontSize: 11,
-                  ),
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Speed Toggle Button (1x / 2x)
-                    if (onSpeedPressed != null)
-                      InkWell(
-                        onTap: onSpeedPressed,
-                        borderRadius: BorderRadius.circular(6),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                          margin: const EdgeInsets.only(right: 6),
-                          decoration: BoxDecoration(
-                            color: gameSpeed > 1.0
-                                ? const Color(0xFFF59E0B).withValues(alpha: 0.25)
-                                : theme.hudBorder.withValues(alpha: 0.6),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: gameSpeed > 1.0
-                                  ? const Color(0xFFF59E0B)
-                                  : theme.accentColor.withValues(alpha: 0.3),
-                            ),
-                          ),
-                          child: Text(
-                            gameSpeed > 1.0 ? '2X' : '1X',
-                            style: TextStyle(
-                              color: gameSpeed > 1.0
-                                  ? const Color(0xFFF59E0B)
-                                  : theme.textPrimary,
-                              fontSize: 10.5,
-                              fontFamily: 'monospace',
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+            // Left: Plain airport/level title and simple landing count
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: const BoxDecoration(
+                          color: AtcColors.ilsActiveGreen,
+                          shape: BoxShape.circle,
                         ),
                       ),
-                    // Pause / Resume Button
-                    if (onPausePressed != null)
-                      InkWell(
-                        onTap: onPausePressed,
-                        borderRadius: BorderRadius.circular(6),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                          margin: const EdgeInsets.only(right: 6),
-                          decoration: BoxDecoration(
-                            color: isPaused
-                                ? AtcColors.tcasWarningYellow.withValues(alpha: 0.25)
-                                : theme.hudBorder.withValues(alpha: 0.6),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: isPaused
-                                  ? AtcColors.tcasWarningYellow
-                                  : theme.accentColor.withValues(alpha: 0.3),
-                            ),
-                          ),
-                          child: Icon(
-                            isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
-                            size: 13,
-                            color: isPaused ? AtcColors.tcasWarningYellow : theme.accentColor,
-                          ),
-                        ),
-                      ),
-                    // Quick Light / Dark Mode Toggle Button
-                    if (onToggleLightDark != null)
-                      InkWell(
-                        onTap: onToggleLightDark,
-                        borderRadius: BorderRadius.circular(6),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                          margin: const EdgeInsets.only(right: 6),
-                          decoration: BoxDecoration(
-                            color: theme.hudBorder.withValues(alpha: 0.6),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: theme.accentColor.withValues(alpha: 0.3),
-                            ),
-                          ),
-                          child: Icon(
-                            theme.isLightMode ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
-                            size: 13,
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          headerText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
                             color: theme.accentColor,
+                            fontFamily: 'monospace',
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12,
+                            letterSpacing: 0.6,
                           ),
                         ),
                       ),
-                    InkWell(
-                      onTap: onThemePressed,
-                      borderRadius: BorderRadius.circular(6),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: theme.hudBorder.withValues(alpha: 0.6),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                            color: theme.accentColor.withValues(alpha: 0.3),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.palette_outlined, size: 12, color: theme.accentColor),
-                            const SizedBox(width: 4),
-                            Text(
-                              theme.isLightMode ? 'LIGHT' : 'DARK',
-                              style: TextStyle(
-                                color: theme.textPrimary,
-                                fontSize: 10,
-                                fontFamily: 'monospace',
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            // Row 2: Landings Progress, Score, Active Runway Pill
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  isClassic
-                      ? 'OPERATIONS: $currentLandings (∞)'
-                      : 'TARGET: $currentLandings / $targetLandings',
-                  style: TextStyle(
-                    color: theme.textPrimary,
-                    fontFamily: 'monospace',
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                    ],
                   ),
-                ),
-                Text(
-                  'SCORE: $currentScore',
-                  style: TextStyle(
-                    color: theme.accentColor,
-                    fontFamily: 'monospace',
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: theme.ilsConeColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(
-                      color: theme.ilsConeColor.withValues(alpha: 0.5),
-                    ),
-                  ),
-                  child: Text(
-                    airport.hasTakeoffRunway
-                        ? 'RWY ${airport.activeRunwayId} + DEP ACTIVE'
-                        : 'RWY ${airport.activeRunwayId} ACTIVE',
+                  const SizedBox(height: 2),
+                  Text(
+                    isClassicEndless
+                        ? 'Landed: $currentLandings'
+                        : 'Goal: $currentLandings of $targetLandings',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: theme.ilsConeColor,
-                      fontSize: 10,
+                      color: theme.textSecondary,
                       fontFamily: 'monospace',
-                      fontWeight: FontWeight.bold,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
+                ],
+              ),
+            ),
+            if (showWind) ...[
+              const SizedBox(width: 8),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Transform.rotate(
+                    angle: (airport.windHeadingDeg + (isWindReversed ? 180 : 0)) * (pi / 180.0),
+                    child: Icon(
+                      Icons.navigation_rounded,
+                      size: 13,
+                      color: theme.accentColor,
+                    ),
+                  ),
+                  const SizedBox(width: 3),
+                  Text(
+                    'Wind',
+                    style: TextStyle(
+                      color: theme.textSecondary,
+                      fontFamily: 'monospace',
+                      fontSize: 10,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(width: 10),
+
+            // Center-Right: Prominent large score counter
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'SCORE',
+                    style: TextStyle(
+                      color: theme.textSecondary,
+                      fontFamily: 'monospace',
+                      fontSize: 8.5,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 1.0,
+                    ),
+                  ),
+                  Text(
+                    '$currentScore',
+                    style: TextStyle(
+                      color: theme.textPrimary,
+                      fontFamily: 'monospace',
+                      fontSize: 22,
+                      height: 1.05,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+
+            // Right: Single Settings button (houses Moon Dark/Light, Map Theme & Sound)
+            InkWell(
+              onTap: onThemePressed,
+              borderRadius: BorderRadius.circular(8),
+              child: Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: theme.hudBorder.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: theme.accentColor.withValues(alpha: 0.35),
+                  ),
                 ),
-              ],
+                child: Icon(
+                  Icons.settings_rounded,
+                  size: 18,
+                  color: theme.accentColor,
+                ),
+              ),
             ),
           ],
         ),

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/atc_colors.dart';
-import '../../core/theme/radar_theme.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../data/models/level_data.dart';
 import '../../data/repositories/airport_repository.dart';

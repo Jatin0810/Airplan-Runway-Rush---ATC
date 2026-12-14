@@ -14,6 +14,9 @@ import '../../data/models/airport.dart';
 class AirportComponent extends PositionComponent {
   final AirportData airport;
   RadarTheme theme;
+  final Set<String> Function()? getOccupiedRunways;
+  final Set<String> Function()? getReversedRunways;
+  final Set<String> Function()? getClosedRunways;
 
   double _beaconTimer = 0.0;
   bool _beaconOn = true;
@@ -26,6 +29,9 @@ class AirportComponent extends PositionComponent {
     required this.theme,
     required Vector2 position,
     Vector2? viewportSize,
+    this.getOccupiedRunways,
+    this.getReversedRunways,
+    this.getClosedRunways,
   }) : super(position: position, anchor: Anchor.center) {
     if (viewportSize != null) {
       _viewportSize = viewportSize.clone();
@@ -85,7 +91,10 @@ class AirportComponent extends PositionComponent {
     // 4. Helipads H1 & H2
     _renderHelipads(canvas);
 
-    // 5. ATC Tower beacon
+    // 5. Airport Obstacles & Restricted Zones
+    _renderObstacles(canvas);
+
+    // 6. ATC Tower beacon
     _renderAtcControlTower(canvas);
   }
 
@@ -103,18 +112,21 @@ class AirportComponent extends PositionComponent {
     );
 
     if (!_imageLoaded || _satelliteImage == null) {
-      // Fallback: sandy airfield color if image not loaded
-      final fallbackPaint = Paint()..color = const Color(0xFFD4B896);
+      // Fallback: soft light airfield backdrop when image not loaded
+      final fallbackPaint = Paint()
+        ..color = theme.isLightMode
+            ? const Color(0xFFDEE6EF)
+            : const Color(0xFF283548);
       canvas.drawRect(dst, fallbackPaint);
       return;
     }
 
     final img = _satelliteImage!;
     final src = Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble());
-    
+
     // Smooth photographic blur applied exclusively to the satellite background:
     // sigmaX: 4.5, sigmaY: 4.5 softly blurs distracting background houses/streets,
-    // making the clean runways and aircraft pop with high contrast.
+    // making clean runways and aircraft pop with high contrast.
     final imgPaint = Paint()
       ..filterQuality = FilterQuality.medium
       ..imageFilter = ui.ImageFilter.blur(
@@ -123,11 +135,20 @@ class AirportComponent extends PositionComponent {
         tileMode: TileMode.clamp,
       );
     canvas.drawImageRect(img, src, dst, imgPaint);
+
+    // Light pastel wash over satellite photo so dark terrain never swallows
+    // single-color aircraft, helicopters, drop shadows, or thin routes.
+    final lightVeilPaint = Paint()
+      ..color = theme.isLightMode
+          ? const Color(0xFFF1F5F9).withValues(alpha: 0.52)
+          : const Color(0xFF94A3B8).withValues(alpha: 0.24);
+    canvas.drawRect(dst, lightVeilPaint);
   }
 
   void _renderRadarRings(Canvas canvas) {
     final ringPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.08)
+      ..color = (theme.isLightMode ? const Color(0xFF0F172A) : Colors.white)
+          .withValues(alpha: theme.isLightMode ? 0.10 : 0.12)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.8;
 
@@ -149,7 +170,6 @@ class AirportComponent extends PositionComponent {
 
       final halfLen = rwy.lengthPixels / 2;
       final halfWidth = rwy.widthPixels / 2;
-      final isMain = rwy.id == '09/27';
 
       // 1. Bright asphalt shoulder — high contrast against satellite image
       final shoulderPaint = Paint()..color = const Color(0xFF1E293B).withValues(alpha: 0.85);
@@ -165,11 +185,12 @@ class AirportComponent extends PositionComponent {
       final asphaltPaint = Paint()..color = const Color(0xFF1A2232).withValues(alpha: 0.92);
       canvas.drawRect(Rect.fromLTRB(-halfLen, -halfWidth, halfLen, halfWidth), asphaltPaint);
 
-      // 3. Bright white border
+      // 3. Matching Runway Color border (clear neutral slate on departure-only strip)
       final borderPaint = Paint()
-        ..color = Colors.white.withValues(alpha: 0.9)
+        ..color = (rwy.isTakeoffOnly ? const Color(0xFFCBD5E1) : rwy.runwayColor)
+            .withValues(alpha: 0.92)
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5;
+        ..strokeWidth = rwy.isTakeoffOnly ? 1.5 : 2.2;
       canvas.drawRect(Rect.fromLTRB(-halfLen, -halfWidth, halfLen, halfWidth), borderPaint);
 
       // 4. ICAO Piano Keys (Threshold zebra stripes) — bright white
@@ -200,76 +221,131 @@ class AirportComponent extends PositionComponent {
 
       // 7. ENTRY & TAKEOFF MARKINGS
       if (rwy.isTakeoffOnly) {
-        // Dedicated 3rd Runway: Take-Off Departure Markings
+        // Dedicated Departure Strip: Neutral white/silver directional chevrons only
+        // (No glowing entry dot or opposite-side dashes to confuse with arrival targets)
         final takeoffStartX = -halfLen;
-        final takeoffEnd = halfLen;
-
-        // Glowing Amber Departure Launchpad Threshold
-        final amberBar = Paint()
-          ..color = const Color(0xFFF59E0B).withValues(alpha: 0.95)
-          ..strokeWidth = 3.5
-          ..strokeCap = StrokeCap.round;
+        final depBar = Paint()
+          ..color = const Color(0xFF94A3B8).withValues(alpha: 0.9)
+          ..strokeWidth = 3.0
+          ..strokeCap = StrokeCap.square;
         canvas.drawLine(
-          Offset(takeoffStartX, -halfWidth - 1.5),
-          Offset(takeoffStartX, halfWidth + 1.5),
-          amberBar,
+          Offset(takeoffStartX, -halfWidth),
+          Offset(takeoffStartX, halfWidth),
+          depBar,
         );
 
-        final launchGlow = Paint()
-          ..color = const Color(0xFFF59E0B).withValues(alpha: _beaconOn ? 0.6 : 0.3)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6.0);
-        canvas.drawCircle(Offset(takeoffStartX, 0), 9.0, launchGlow);
-        canvas.drawCircle(Offset(takeoffStartX, 0), 5.0, Paint()..color = const Color(0xFFF59E0B));
-
-        // Directional Take-off Outbound Chevrons (>>>)
         final chevronPaint = Paint()
-          ..color = const Color(0xFFFBBF24).withValues(alpha: 0.85)
+          ..color = const Color(0xFFE2E8F0).withValues(alpha: 0.85)
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.0
+          ..strokeWidth = 1.6
           ..strokeCap = StrokeCap.round;
 
-        for (double cx = -halfLen + 30; cx <= halfLen - 20; cx += 32) {
+        for (double cx = -halfLen + 26; cx <= halfLen - 22; cx += 28) {
           final cPath = Path()
-            ..moveTo(cx - 5, -halfWidth * 0.5)
+            ..moveTo(cx - 4, -halfWidth * 0.45)
             ..lineTo(cx + 4, 0)
-            ..lineTo(cx - 5, halfWidth * 0.5);
+            ..lineTo(cx - 4, halfWidth * 0.45);
           canvas.drawPath(cPath, chevronPaint);
         }
-
-        // Outbound departure climb dashes extending into airspace
-        final climbDash = Paint()
-          ..color = const Color(0xFFF59E0B).withValues(alpha: 0.5)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.2;
-        for (double x = takeoffEnd + 10; x <= takeoffEnd + 110; x += 14) {
-          canvas.drawLine(Offset(x, 0), Offset(x + 7, 0), climbDash);
-        }
       } else {
-        // Standard Arrival Runway: Pulsing green threshold bar + glowing entry marker
-        final thresholdX = isMain ? halfLen : -halfLen;
-        final greenBar = Paint()
-          ..color = AtcColors.ilsActiveGreen.withValues(alpha: 0.95)
-          ..strokeWidth = 3.5
+        // Standard Arrival Runway: Matching Runway Color at Entry Threshold + Accessibility Symbol
+        final isOccupied = getOccupiedRunways?.call().contains(rwy.id) ?? false;
+        final isReversed = getReversedRunways?.call().contains(rwy.id) ?? false;
+        final isClosed = getClosedRunways?.call().contains(rwy.id) ?? false;
+        final baseColor = rwy.runwayColor;
+        final statusColor =
+            (isOccupied || isClosed) ? AtcColors.tcasCriticalRed : baseColor;
+        final targetSymbol = AtcColors.symbolForColor(baseColor);
+
+        final thresholdX = rwy.thresholdLocalXFor(reversed: isReversed);
+        final entryBar = Paint()
+          ..color = statusColor.withValues(alpha: 0.96)
+          ..strokeWidth = 3.8
           ..strokeCap = StrokeCap.round;
         canvas.drawLine(
           Offset(thresholdX, -halfWidth - 1.5),
           Offset(thresholdX, halfWidth + 1.5),
-          greenBar,
+          entryBar,
         );
 
-        // Glowing entry-point circle at threshold centre
-        final entryGlow = Paint()
-          ..color = AtcColors.ilsActiveGreen.withValues(alpha: _beaconOn ? 0.55 : 0.25)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6.0);
-        canvas.drawCircle(Offset(thresholdX, 0), 9.0, entryGlow);
-        canvas.drawCircle(
-          Offset(thresholdX, 0),
-          5.0,
-          Paint()..color = AtcColors.ilsActiveGreen,
-        );
+        if (isClosed) {
+          // Hazard cross-stripes & CLOSED label over maintenance runway
+          final closedPaint = Paint()
+            ..color = const Color(0xFFEF4444).withValues(alpha: 0.85)
+            ..strokeWidth = 2.0;
+          for (double x = -halfLen + 14; x < halfLen - 14; x += 22) {
+            canvas.drawLine(Offset(x - 6, -halfWidth), Offset(x + 6, halfWidth), closedPaint);
+            canvas.drawLine(Offset(x + 6, -halfWidth), Offset(x - 6, halfWidth), closedPaint);
+          }
+          final closedTp = TextPainter(
+            text: const TextSpan(
+              text: 'CLOSED',
+              style: TextStyle(
+                color: Color(0xFFEF4444),
+                fontSize: 7.5,
+                fontWeight: FontWeight.w900,
+                fontFamily: 'monospace',
+              ),
+            ),
+            textDirection: TextDirection.ltr,
+          )..layout();
+          closedTp.paint(canvas, Offset(-closedTp.width / 2, -halfWidth - 11));
+        } else {
+          // Glowing entry-point dot at threshold centre + upright accessibility symbol
+          final entryGlow = Paint()
+            ..color = statusColor.withValues(alpha: _beaconOn ? 0.65 : 0.25)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6.0);
+          canvas.drawCircle(Offset(thresholdX, 0), 10.5, entryGlow);
+          canvas.drawCircle(
+            Offset(thresholdX, 0),
+            7.2,
+            Paint()..color = statusColor,
+          );
+          canvas.drawCircle(
+            Offset(thresholdX, 0),
+            7.2,
+            Paint()
+              ..color = Colors.white.withValues(alpha: 0.9)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.2,
+          );
+          canvas.save();
+          canvas.translate(thresholdX, 0);
+          canvas.rotate(-rad);
+          AtcColors.drawTargetSymbol(
+            canvas,
+            Offset.zero,
+            targetSymbol,
+            3.4,
+            Colors.white,
+            outlineColor: const Color(0xFF0F172A),
+            strokeWidth: 0.9,
+          );
+          canvas.restore();
+        }
+
+        if (isOccupied && !isClosed) {
+          // Warning stencil tag for occupied runway
+          final occLabel = TextPainter(
+            text: const TextSpan(
+              text: 'OCCUPIED',
+              style: TextStyle(
+                color: Color(0xFFEF4444),
+                fontSize: 6.5,
+                fontWeight: FontWeight.w900,
+                fontFamily: 'monospace',
+              ),
+            ),
+            textDirection: TextDirection.ltr,
+          )..layout();
+          occLabel.paint(
+            canvas,
+            Offset(thresholdX + (thresholdX > 0 ? -45 : 10), -halfWidth - 10),
+          );
+        }
 
         // 8. Rollout end: Red stop bar
-        final stopX = isMain ? -halfLen : halfLen;
+        final stopX = rwy.stopLocalXFor(reversed: isReversed);
         final redBar = Paint()
           ..color = AtcColors.tcasCriticalRed.withValues(alpha: 0.9)
           ..strokeWidth = 3.0
@@ -280,22 +356,22 @@ class AirportComponent extends PositionComponent {
           redBar,
         );
 
-        // 10. ILS approach: thin dashed centerline ONLY (no filled cone shadow)
-        _renderIlsDashedCenterline(canvas, thresholdX);
+        // 10. Color-matched dashed approach centerline + chevrons pointing into threshold dot
+        _renderIlsDashedCenterline(canvas, thresholdX, baseColor);
       }
 
-      // Runway ID stencil numbers
+      // Runway ID stencil numbers (auto-keep upright inside rotated runway canvas)
       final ids = rwy.id.split('/');
       if (ids.length == 2) {
-        _drawRunwayId(canvas, ids[0], Offset(-halfLen + 16, 0));
-        _drawRunwayId(canvas, ids[1], Offset(halfLen - 16, 0));
+        _drawRunwayId(canvas, ids[0], Offset(-halfLen + 16, 0), rad);
+        _drawRunwayId(canvas, ids[1], Offset(halfLen - 16, 0), rad);
       }
 
       canvas.restore();
     }
   }
 
-  void _drawRunwayId(Canvas canvas, String id, Offset pos) {
+  void _drawRunwayId(Canvas canvas, String id, Offset pos, double runwayRad) {
     final tp = TextPainter(
       text: TextSpan(
         text: id,
@@ -309,25 +385,47 @@ class AirportComponent extends PositionComponent {
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    tp.paint(canvas, Offset(pos.dx - tp.width / 2, pos.dy - tp.height / 2));
+    canvas.save();
+    canvas.translate(pos.dx, pos.dy);
+    // Cancel runway rotation so runway numbers stay readable upright
+    canvas.rotate(-runwayRad);
+    tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+    canvas.restore();
   }
 
-  /// Thin dashed approach centerline — no filled cone, no shadow.
-  void _renderIlsDashedCenterline(Canvas canvas, double thresholdX) {
-    const ilsLength = 130.0;
+  /// Thin dashed approach centerline + directional chevron cues leading into threshold dot.
+  void _renderIlsDashedCenterline(Canvas canvas, double thresholdX, Color runwayColor) {
+    const ilsLength = 68.0;
     final directionSign = thresholdX > 0 ? 1 : -1;
 
     final ilsLinePaint = Paint()
-      ..color = AtcColors.ilsActiveGreen.withValues(alpha: 0.55)
+      ..color = runwayColor.withValues(alpha: 0.72)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0;
+      ..strokeWidth = 1.2;
 
-    for (double x = 4; x < ilsLength; x += 9) {
+    for (double x = 8; x < ilsLength; x += 9) {
       canvas.drawLine(
         Offset(thresholdX + x * directionSign, 0),
         Offset(thresholdX + (x + 5) * directionSign, 0),
         ilsLinePaint,
       );
+    }
+
+    // Approach direction chevrons guiding the player cleanly into the colored threshold dot
+    final chevronPaint = Paint()
+      ..color = runwayColor.withValues(alpha: 0.88)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
+      ..strokeCap = StrokeCap.round;
+    for (final dist in [24.0, 50.0]) {
+      final cx = thresholdX + dist * directionSign;
+      final tipX = cx - 4.0 * directionSign;
+      final tailX = cx + 2.5 * directionSign;
+      final path = Path()
+        ..moveTo(tailX, -4.0)
+        ..lineTo(tipX, 0)
+        ..lineTo(tailX, 4.0);
+      canvas.drawPath(path, chevronPaint);
     }
   }
 
@@ -372,26 +470,28 @@ class AirportComponent extends PositionComponent {
 
   void _renderHelipads(Canvas canvas) {
     for (final pad in airport.helipads) {
+      final padColor = pad.helipadColor;
+      final symbol = AtcColors.symbolForColor(padColor);
       canvas.save();
       canvas.translate(pad.offset.dx, pad.offset.dy);
 
-      // Dark pad with green border
-      canvas.drawCircle(Offset.zero, pad.radius, Paint()..color = const Color(0xFF1E293B).withValues(alpha: 0.85));
+      // Dark pad with matching helipad color ring
+      canvas.drawCircle(Offset.zero, pad.radius, Paint()..color = const Color(0xFF1E293B).withValues(alpha: 0.90));
       canvas.drawCircle(
         Offset.zero,
         pad.radius,
         Paint()
-          ..color = theme.helipadColor
+          ..color = padColor
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.0,
+          ..strokeWidth = 2.6,
       );
 
-      // Pulsing entry glow for helipads too
+      // Pulsing entry glow in matching helipad color
       canvas.drawCircle(
         Offset.zero,
         pad.radius + 3,
         Paint()
-          ..color = theme.helipadColor.withValues(alpha: _beaconOn ? 0.4 : 0.15)
+          ..color = padColor.withValues(alpha: _beaconOn ? 0.45 : 0.18)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.0),
       );
 
@@ -399,15 +499,119 @@ class AirportComponent extends PositionComponent {
         text: TextSpan(
           text: 'H',
           style: TextStyle(
-            color: theme.helipadColor,
-            fontSize: 11.0,
+            color: padColor,
+            fontSize: 10.5,
             fontWeight: FontWeight.bold,
             fontFamily: 'monospace',
           ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+      tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2 - 2.0));
+
+      // Color-blind accessibility symbol badge inside bottom of helipad ring
+      AtcColors.drawTargetSymbol(
+        canvas,
+        Offset(0, pad.radius * 0.48),
+        symbol,
+        3.2,
+        padColor,
+        outlineColor: const Color(0xFF0F172A),
+        strokeWidth: 0.9,
+      );
+
+      canvas.restore();
+    }
+  }
+
+  /// Renders Obstacles: Buildings, control towers, mountains, and restricted airspace
+  void _renderObstacles(Canvas canvas) {
+    for (final obs in airport.obstacles) {
+      if (obs.allowOverflight || obs.type == 'tower') {
+        // ATC Control Tower is rendered as a clean airport landmark without collision borders
+        continue;
+      }
+
+      canvas.save();
+      canvas.translate(obs.offset.dx, obs.offset.dy); if (obs.type == 'mountain') {
+        // Mountain contour hazard zone
+        final mtnPaint = Paint()
+          ..color = const Color(0xFF78350F).withValues(alpha: 0.45)
+          ..style = PaintingStyle.fill;
+        canvas.drawCircle(Offset.zero, obs.radius, mtnPaint);
+
+        final mtnBorder = Paint()
+          ..color = const Color(0xFFB45309)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5;
+        canvas.drawCircle(Offset.zero, obs.radius, mtnBorder);
+
+        // Warning triangle peak
+        final p = Path()
+          ..moveTo(0, -obs.radius * 0.7)
+          ..lineTo(-obs.radius * 0.6, obs.radius * 0.6)
+          ..lineTo(obs.radius * 0.6, obs.radius * 0.6)
+          ..close();
+        canvas.drawPath(p, Paint()..color = const Color(0xFF92400E));
+      } else if (obs.type == 'restricted') {
+        // Red dashed restricted airspace perimeter
+        final zonePaint = Paint()
+          ..color = const Color(0xFFEF4444).withValues(alpha: 0.18)
+          ..style = PaintingStyle.fill;
+        canvas.drawCircle(Offset.zero, obs.radius, zonePaint);
+
+        final border = Paint()
+          ..color = const Color(0xFFEF4444).withValues(alpha: 0.75)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2;
+
+        for (double a = 0; a < 2 * pi; a += 0.4) {
+          canvas.drawArc(
+            Rect.fromCircle(center: Offset.zero, radius: obs.radius),
+            a,
+            0.2,
+            false,
+            border,
+          );
+        }
+      } else {
+        // General building/structure
+        final bldgPaint = Paint()..color = const Color(0xFF1E293B).withValues(alpha: 0.8);
+        canvas.drawRect(
+          Rect.fromCenter(
+            center: Offset.zero,
+            width: obs.radius * 1.8,
+            height: obs.radius * 1.8,
+          ),
+          bldgPaint,
+        );
+        canvas.drawRect(
+          Rect.fromCenter(
+            center: Offset.zero,
+            width: obs.radius * 1.8,
+            height: obs.radius * 1.8,
+          ),
+          Paint()
+            ..color = const Color(0xFF64748B)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.2,
+        );
+      }
+
+      // Stencil label for obstacle
+      final lbl = TextPainter(
+        text: TextSpan(
+          text: obs.name,
+          style: const TextStyle(
+            color: Color(0xFFCBD5E1),
+            fontSize: 5.5,
+            fontWeight: FontWeight.bold,
+            fontFamily: 'monospace',
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      lbl.paint(canvas, Offset(-lbl.width / 2, obs.radius + 2));
 
       canvas.restore();
     }

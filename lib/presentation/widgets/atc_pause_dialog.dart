@@ -73,26 +73,29 @@ class _AtcPauseDialogState extends State<AtcPauseDialog> {
           mainAxisSize: MainAxisSize.min,
           children: [
             // Header with Pause Icon & Title
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.pause_circle_filled_rounded,
-                  size: 32,
-                  color: theme.accentColor,
-                ),
-                const SizedBox(width: 10),
-                Text(
-                  'RADAR PAUSED',
-                  style: TextStyle(
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.pause_circle_filled_rounded,
+                    size: 30,
                     color: theme.accentColor,
-                    fontFamily: 'monospace',
-                    fontWeight: FontWeight.bold,
-                    fontSize: 20,
-                    letterSpacing: 1.4,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 8),
+                  Text(
+                    'RADAR PAUSED',
+                    style: TextStyle(
+                      color: theme.accentColor,
+                      fontFamily: 'monospace',
+                      fontWeight: FontWeight.bold,
+                      fontSize: 19,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 6),
             Text(
@@ -108,7 +111,7 @@ class _AtcPauseDialogState extends State<AtcPauseDialog> {
 
             // Live Airspace Stats Grid
             Container(
-              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+              padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
               decoration: BoxDecoration(
                 color: theme.airspaceBackground,
                 borderRadius: BorderRadius.circular(10),
@@ -119,33 +122,48 @@ class _AtcPauseDialogState extends State<AtcPauseDialog> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      _StatColumn(
-                        theme: theme,
-                        label: 'LANDED',
-                        value: '${widget.landings} / ${widget.airport.targetLandings}',
-                        valueColor: AtcColors.ilsActiveGreen,
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: _StatColumn(
+                            theme: theme,
+                            label: 'LANDED',
+                            value: '${widget.landings} / ${widget.airport.targetLandings}',
+                            valueColor: AtcColors.ilsActiveGreen,
+                          ),
+                        ),
                       ),
                       Container(
                         width: 1,
                         height: 28,
                         color: theme.hudBorder,
                       ),
-                      _StatColumn(
-                        theme: theme,
-                        label: 'SCORE',
-                        value: '${widget.score}',
-                        valueColor: theme.accentColor,
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: _StatColumn(
+                            theme: theme,
+                            label: 'SCORE',
+                            value: '${widget.score}',
+                            valueColor: theme.accentColor,
+                          ),
+                        ),
                       ),
                       Container(
                         width: 1,
                         height: 28,
                         color: theme.hudBorder,
                       ),
-                      _StatColumn(
-                        theme: theme,
-                        label: 'IN SECTOR',
-                        value: '${widget.activeAircraftCount}',
-                        valueColor: theme.textPrimary,
+                      Expanded(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: _StatColumn(
+                            theme: theme,
+                            label: 'IN SECTOR',
+                            value: '${widget.activeAircraftCount}',
+                            valueColor: theme.textPrimary,
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -153,23 +171,18 @@ class _AtcPauseDialogState extends State<AtcPauseDialog> {
                   Divider(color: theme.hudBorder, height: 1),
                   const SizedBox(height: 8),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        'ACTIVE RUNWAY: ${widget.airport.activeRunwayId}',
-                        style: TextStyle(
-                          color: theme.textSecondary,
-                          fontSize: 11,
-                          fontFamily: 'monospace',
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      Text(
-                        'WIND: ${widget.airport.windHeadingDeg.toInt()}° / ${widget.airport.windSpeedKnots.toInt()}KT',
-                        style: TextStyle(
-                          color: theme.textSecondary,
-                          fontSize: 11,
-                          fontFamily: 'monospace',
+                      Flexible(
+                        child: Text(
+                          widget.airport.name,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: theme.textSecondary,
+                            fontSize: 10.5,
+                            fontFamily: 'monospace',
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],
@@ -197,29 +210,35 @@ class _AtcPauseDialogState extends State<AtcPauseDialog> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        Icon(
-                          _isMuted
-                              ? Icons.volume_off_rounded
-                              : Icons.volume_up_rounded,
-                          size: 16,
-                          color: _isMuted
-                              ? AtcColors.tcasWarningYellow
-                              : theme.accentColor,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'ATC RADIO & VOICE AUDIO',
-                          style: TextStyle(
-                            color: theme.textPrimary,
-                            fontSize: 11,
-                            fontFamily: 'monospace',
-                            fontWeight: FontWeight.bold,
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Icon(
+                            _isMuted
+                                ? Icons.volume_off_rounded
+                                : Icons.volume_up_rounded,
+                            size: 16,
+                            color: _isMuted
+                                ? AtcColors.tcasWarningYellow
+                                : theme.accentColor,
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'ATC RADIO & VOICE',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: theme.textPrimary,
+                                fontSize: 11,
+                                fontFamily: 'monospace',
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
+                    const SizedBox(width: 6),
                     Text(
                       _isMuted ? 'MUTED' : 'ACTIVE',
                       style: TextStyle(
