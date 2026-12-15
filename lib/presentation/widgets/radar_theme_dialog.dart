@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/audio/atc_sound_manager.dart';
 import '../../core/theme/theme_provider.dart';
+import 'how_to_play_dialog.dart';
 
 /// Settings modal sheet housing the Light/Dark toggle, Radar Themes, and Audio switch.
 class RadarThemeDialog extends StatefulWidget {
@@ -136,6 +137,89 @@ class _RadarThemeDialogState extends State<RadarThemeDialog> {
                   ),
                 ],
               ),
+            ),
+            const SizedBox(height: 8),
+
+            // Voice Language & Help / Privacy Row
+            Row(
+              children: [
+                Expanded(
+                  child: InkWell(
+                    onTap: () {
+                      setState(() {
+                        sound.toggleLanguage();
+                      });
+                    },
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: activeTheme.airspaceBackground.withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: activeTheme.hudBorder),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.record_voice_over_rounded, size: 16, color: activeTheme.accentColor),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              sound.isHindiVoice ? 'Voice: HI-IN' : 'Voice: EN-IN',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: activeTheme.textPrimary,
+                                fontFamily: 'monospace',
+                                fontWeight: FontWeight.bold,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: InkWell(
+                    onTap: () {
+                      showDialog(
+                        context: context,
+                        builder: (_) => HowToPlayDialog(theme: activeTheme),
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(10),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: activeTheme.airspaceBackground.withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: activeTheme.hudBorder),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.help_outline_rounded, size: 16, color: activeTheme.accentColor),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: Text(
+                              'Rules & Privacy',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: activeTheme.textPrimary,
+                                fontFamily: 'monospace',
+                                fontWeight: FontWeight.bold,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
 

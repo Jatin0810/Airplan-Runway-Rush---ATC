@@ -1,6 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/aircraft.dart';
 import '../models/level_data.dart';
 
@@ -124,13 +125,14 @@ class LevelRepository {
   }
 }
 
-/// Global Game Progress & Statistics Persistence Manager (saves immediately on record)
+/// Global Game Progress & Statistics Persistence Manager backed by SharedPreferences.
 class GameProgressManager {
   static final GameProgressManager _instance = GameProgressManager._internal();
   factory GameProgressManager() => _instance;
-  GameProgressManager._internal() {
-    _loadProgress();
-  }
+  GameProgressManager._internal();
+
+  static const String _storageKey = 'indian_atc_progress_v1';
+  SharedPreferences? _prefs;
 
   int _highestUnlockedLevel = 1;
   final Map<int, int> _levelStars = {};
@@ -138,6 +140,43 @@ class GameProgressManager {
   int _classicMaxLandings = 0;
   int _totalPlanesLanded = 0;
   int _totalGamesPlayed = 0;
+
+  /// Loads persisted progress from SharedPreferences on app startup.
+  static Future<void> init() async {
+    await _instance._loadFromPrefs();
+  }
+
+  Future<void> _loadFromPrefs() async {
+    try {
+      _prefs ??= await SharedPreferences.getInstance();
+      final content = _prefs?.getString(_storageKey);
+      if (content != null && content.isNotEmpty) {
+        _applyJson(content);
+      }
+    } catch (_) {
+      // Gracefully keep in-memory state in environments without platform channels
+    }
+  }
+
+  void _applyJson(String content) {
+    final Map<String, dynamic> data = jsonDecode(content);
+    _highestUnlockedLevel = data['highestUnlockedLevel'] ?? 1;
+    _classicHighScore = data['classicHighScore'] ?? 0;
+    _classicMaxLandings = data['classicMaxLandings'] ?? 0;
+    _totalPlanesLanded = data['totalPlanesLanded'] ?? 0;
+    _totalGamesPlayed = data['totalGamesPlayed'] ?? 0;
+
+    _levelStars.clear();
+    if (data['levelStars'] is Map) {
+      (data['levelStars'] as Map).forEach((k, v) {
+        final lvl = int.tryParse(k.toString());
+        final star = int.tryParse(v.toString());
+        if (lvl != null && star != null) {
+          _levelStars[lvl] = star;
+        }
+      });
+    }
+  }
 
   int get highestUnlockedLevel => _highestUnlockedLevel;
   int get classicHighScore => _classicHighScore;
@@ -178,74 +217,38 @@ class GameProgressManager {
   }
 
   void recordClassicScore(int score, int landings) {
-    bool changed = false;
     if (score > _classicHighScore) {
       _classicHighScore = score;
-      changed = true;
     }
     if (landings > _classicMaxLandings) {
       _classicMaxLandings = landings;
-      changed = true;
     }
     _totalPlanesLanded += landings;
     _totalGamesPlayed++;
-    changed = true;
-    if (changed) {
-      _saveProgress();
-    }
-  }
-
-  File? _getStorageFile() {
-    try {
-      final dir = Directory.systemTemp;
-      return File('${dir.path}/indian_atc_progress.json');
-    } catch (_) {
-      return null;
-    }
-  }
-
-  void _loadProgress() {
-    try {
-      final file = _getStorageFile();
-      if (file != null && file.existsSync()) {
-        final content = file.readAsStringSync();
-        final Map<String, dynamic> data = jsonDecode(content);
-        _highestUnlockedLevel = data['highestUnlockedLevel'] ?? 1;
-        _classicHighScore = data['classicHighScore'] ?? 0;
-        _classicMaxLandings = data['classicMaxLandings'] ?? 0;
-        _totalPlanesLanded = data['totalPlanesLanded'] ?? 0;
-        _totalGamesPlayed = data['totalGamesPlayed'] ?? 0;
-
-        if (data['levelStars'] is Map) {
-          (data['levelStars'] as Map).forEach((k, v) {
-            final lvl = int.tryParse(k.toString());
-            final star = int.tryParse(v.toString());
-            if (lvl != null && star != null) {
-              _levelStars[lvl] = star;
-            }
-          });
-        }
-      }
-    } catch (_) {
-      // Gracefully fall back to memory
-    }
+    _saveProgress();
   }
 
   void _saveProgress() {
     try {
-      final file = _getStorageFile();
-      if (file != null) {
-        final data = {
-          'highestUnlockedLevel': _highestUnlockedLevel,
-          'classicHighScore': _classicHighScore,
-          'classicMaxLandings': _classicMaxLandings,
-          'totalPlanesLanded': _totalPlanesLanded,
-          'totalGamesPlayed': _totalGamesPlayed,
-          'levelStars': _levelStars.map((k, v) => MapEntry(k.toString(), v)),
-        };
-        file.writeAsStringSync(jsonEncode(data));
-      }
+      final encoded = jsonEncode({
+        'highestUnlockedLevel': _highestUnlockedLevel,
+        'classicHighScore': _classicHighScore,
+        'classicMaxLandings': _classicMaxLandings,
+        'totalPlanesLanded': _totalPlanesLanded,
+        'totalGamesPlayed': _totalGamesPlayed,
+        'levelStars': _levelStars.map((k, v) => MapEntry(k.toString(), v)),
+      });
+      unawaited(_persistEncoded(encoded));
     } catch (_) {}
+  }
+
+  Future<void> _persistEncoded(String encoded) async {
+    try {
+      _prefs ??= await SharedPreferences.getInstance();
+      await _prefs?.setString(_storageKey, encoded);
+    } catch (_) {
+      // Gracefully keep in-memory state when running headless unit tests
+    }
   }
 }
 

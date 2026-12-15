@@ -214,11 +214,13 @@ class IndianAtcGame extends FlameGame {
     final arrivalRunways = airport.runways.where((r) => !r.isTakeoffOnly).toList();
     final rwy0 = arrivalRunways.isNotEmpty ? arrivalRunways.first : airport.runways.first;
 
-    // 1. Primary Propeller A6M Zero matching Primary Runway color (45 units/s @ 1000w)
+    // 1. Primary Propeller A6M Zero matching Primary Runway color (30% reduced baseline)
     final p1StartY = (size.y > topHudSafeY + 140)
         ? max(topHudSafeY + 28.0, size.y * 0.25)
         : size.y * 0.25;
-    final zero1Speed = AircraftModel.scaleSpeedForWidth(45.0, size.x);
+    final zero1SpecSpeed =
+        AircraftModel.defaultSpecSpeedForCategory(AircraftCategory.turboprop);
+    final zero1Speed = AircraftModel.scaleSpeedForWidth(zero1SpecSpeed, size.x);
     final zero1 = AircraftModel(
       id: 'ZERO-101',
       callsign: 'A6M Zero',
@@ -229,7 +231,7 @@ class IndianAtcGame extends FlameGame {
       position: Offset(size.x + 12.0, p1StartY),
       heading: atan2(centerY - p1StartY, centerX - (size.x + 12.0)),
       speed: zero1Speed,
-      specSpeed: 45.0,
+      specSpeed: zero1SpecSpeed,
       maxSpeed: zero1Speed,
       maxTurnRate: 2.1,
       wingspan: 19.0,
@@ -251,7 +253,9 @@ class IndianAtcGame extends FlameGame {
       final p2StartY = (size.y > topHudSafeY + 140)
           ? max(topHudSafeY + 35.0, size.y * 0.72)
           : size.y * 0.72;
-      final heloSpeed = AircraftModel.scaleSpeedForWidth(30.0, size.x);
+      final heloSpecSpeed =
+          AircraftModel.defaultSpecSpeedForCategory(AircraftCategory.helicopter);
+      final heloSpeed = AircraftModel.scaleSpeedForWidth(heloSpecSpeed, size.x);
       final helo = AircraftModel(
         id: 'AH64-102',
         callsign: 'Apache AH-64',
@@ -262,7 +266,7 @@ class IndianAtcGame extends FlameGame {
         position: Offset(-14.0, p2StartY),
         heading: atan2(centerY - p2StartY, centerX - (-14.0)),
         speed: heloSpeed,
-        specSpeed: 30.0,
+        specSpeed: heloSpecSpeed,
         maxSpeed: heloSpeed,
         maxTurnRate: 4.2,
         wingspan: 17.0,
@@ -280,7 +284,9 @@ class IndianAtcGame extends FlameGame {
     // 3. Multi-runway hub airports open with a 2nd A6M Zero matched to the 2nd runway color
     if (arrivalRunways.length >= 2) {
       final rwy1 = arrivalRunways[1];
-      final thirdSpeed = AircraftModel.scaleSpeedForWidth(45.0, size.x);
+      final thirdSpecSpeed =
+          AircraftModel.defaultSpecSpeedForCategory(AircraftCategory.turboprop);
+      final thirdSpeed = AircraftModel.scaleSpeedForWidth(thirdSpecSpeed, size.x);
       final leftEdgeY = (size.y > topHudSafeY + 140)
           ? max(topHudSafeY + 40.0, size.y * 0.40)
           : size.y * 0.40;
@@ -294,7 +300,7 @@ class IndianAtcGame extends FlameGame {
         position: Offset(-14.0, leftEdgeY),
         heading: atan2(centerY - leftEdgeY, centerX - (-14.0)),
         speed: thirdSpeed,
-        specSpeed: 45.0,
+        specSpeed: thirdSpecSpeed,
         maxSpeed: thirdSpeed,
         maxTurnRate: 2.1,
         wingspan: 19.0,
@@ -380,8 +386,12 @@ class IndianAtcGame extends FlameGame {
     final effectiveDt = dt * gameSpeed;
     super.update(effectiveDt);
 
-    // Keep activeDrawingPoints live-synced as selected aircraft advances along drawn points
-    if (isDrawing && _hasMovedPastSlop && selectedAircraft != null) {
+    // Keep activeDrawingPoints live-synced as selected aircraft advances along drawn points,
+    // or abort immediately if selected aircraft entered landing/landed/crashed state.
+    if (selectedAircraft != null && _isNonEditableState(selectedAircraft!)) {
+      selectedAircraft!.path.clear();
+      _clearDrawingSession(selectedAircraft!);
+    } else if (isDrawing && _hasMovedPastSlop && selectedAircraft != null) {
       activeDrawingPoints
         ..clear()
         ..addAll(selectedAircraft!.path);
@@ -728,6 +738,10 @@ class IndianAtcGame extends FlameGame {
             plane.setStatus(AircraftStatus.landing);
             plane.state = AircraftFlightState.helicopterLanding;
             plane.path.clear();
+            plane.isLivePreviewLanding = false;
+            if (selectedAircraft?.id == plane.id) {
+              _clearDrawingSession(plane);
+            }
             plane.helipadCenter = padWorldPos;
             plane.helipadLandingStart = plane.position;
             plane.heloLandingTimer = 0.0;
@@ -803,8 +817,10 @@ class IndianAtcGame extends FlameGame {
           break;
         }
 
-        // Touchdown strictly at runway threshold or initial entry zone on runway
-        final reachedThreshold = distToThreshold <= 16.0 ||
+        // Touchdown strictly at runway threshold (within 8px along drawn path, or 16px when
+        // already cleared inside threshold zone) so slower aircraft land onto the painted runway.
+        final thresholdTriggerDist = plane.path.isEmpty ? 16.0 : 8.0;
+        final reachedThreshold = distToThreshold <= thresholdTriggerDist ||
             (plane.path.isEmpty && projT <= 0.18 && distToBody <= 16.0);
 
         if (isRunwayClear && reachedThreshold) {
@@ -812,6 +828,10 @@ class IndianAtcGame extends FlameGame {
           plane.setStatus(AircraftStatus.landing);
           plane.state = AircraftFlightState.landingRollout;
           plane.path.clear();
+          plane.isLivePreviewLanding = false;
+          if (selectedAircraft?.id == plane.id) {
+            _clearDrawingSession(plane);
+          }
 
           // Animation parameters for smooth centerline flare, shrink & hide
           plane.landingStartPos = plane.position;
@@ -1042,6 +1062,11 @@ class IndianAtcGame extends FlameGame {
   }
 
   void _finalizeLandingSuccess(AircraftModel plane) {
+    plane.path.clear();
+    plane.isLivePreviewLanding = false;
+    if (selectedAircraft?.id == plane.id) {
+      _clearDrawingSession(plane);
+    }
     plane.setStatus(AircraftStatus.landed);
 
     if (plane.isHelicopter) {
@@ -1102,6 +1127,17 @@ class IndianAtcGame extends FlameGame {
     }
   }
 
+  bool _isNonEditableState(AircraftModel plane) {
+    return plane.state == AircraftFlightState.landingRollout ||
+        plane.state == AircraftFlightState.helicopterLanding ||
+        plane.state == AircraftFlightState.landed ||
+        plane.state == AircraftFlightState.crashed ||
+        plane.state == AircraftFlightState.takingOff ||
+        plane.status == AircraftStatus.landing ||
+        plane.status == AircraftStatus.landed ||
+        plane.status == AircraftStatus.crashed;
+  }
+
   // --- Real-time Interactive Pixel-to-Pixel Route Drawing ---
   void handlePanDown(Offset screenPos) {
     if (isGameOver || isPaused) return;
@@ -1124,11 +1160,7 @@ class IndianAtcGame extends FlameGame {
     double closestDist = double.infinity;
 
     for (final plane in aircraftList) {
-      if (plane.state == AircraftFlightState.landingRollout ||
-          plane.state == AircraftFlightState.helicopterLanding ||
-          plane.state == AircraftFlightState.landed ||
-          plane.state == AircraftFlightState.crashed ||
-          plane.state == AircraftFlightState.takingOff) {
+      if (_isNonEditableState(plane)) {
         continue;
       }
 
@@ -1190,6 +1222,11 @@ class IndianAtcGame extends FlameGame {
     if (isGameOver || isPaused) return;
     if (!isDrawing || selectedAircraft == null) return;
     final plane = selectedAircraft!;
+    if (_isNonEditableState(plane)) {
+      plane.path.clear();
+      _clearDrawingSession(plane);
+      return;
+    }
 
     if (!_hasMovedPastSlop) {
       final startOrigin = _panDownPos ?? plane.position;
@@ -1232,6 +1269,12 @@ class IndianAtcGame extends FlameGame {
   void handlePanEnd() {
     if (!isDrawing || selectedAircraft == null) return;
     final plane = selectedAircraft!;
+
+    if (_isNonEditableState(plane)) {
+      plane.path.clear();
+      _clearDrawingSession(plane);
+      return;
+    }
 
     if (isGameOver || isPaused || !_hasMovedPastSlop || plane.path.isEmpty) {
       _restoreBackupRoute(plane);
@@ -1279,11 +1322,20 @@ class IndianAtcGame extends FlameGame {
   void handlePanCancel() {
     if (!isDrawing || selectedAircraft == null) return;
     final plane = selectedAircraft!;
+    if (_isNonEditableState(plane)) {
+      plane.path.clear();
+      _clearDrawingSession(plane);
+      return;
+    }
     _restoreBackupRoute(plane);
     _clearDrawingSession(plane);
   }
 
   void _restoreBackupRoute(AircraftModel plane) {
+    if (_isNonEditableState(plane)) {
+      plane.path.clear();
+      return;
+    }
     plane.path = List<Offset>.from(_backupPath);
     plane.isLandingRoute = _backupIsLandingRoute;
     plane.isLockedToRunway = _backupIsLockedToRunway;

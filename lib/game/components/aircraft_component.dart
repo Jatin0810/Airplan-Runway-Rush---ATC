@@ -128,7 +128,7 @@ class AircraftComponent extends PositionComponent {
           final latY = projY - nextY;
           final latDist = hypot(latX, latY);
           if (latDist > 0.01) {
-            final maxLatStep = min(latDist, max(12.0, model.speed * 0.65) * dt);
+            final maxLatStep = min(latDist, max(4.0, model.speed * 0.65) * dt);
             nextX += (latX / latDist) * maxLatStep;
             nextY += (latY / latDist) * maxLatStep;
           }
@@ -149,6 +149,8 @@ class AircraftComponent extends PositionComponent {
 
       // Complete landing animation
       if (model.landingTimer >= model.landingDuration) {
+        model.path.clear();
+        model.isLivePreviewLanding = false;
         model.state = AircraftFlightState.landed;
         model.status = AircraftStatus.landed;
         model.aircraftScale = 0.58;
@@ -201,6 +203,8 @@ class AircraftComponent extends PositionComponent {
 
       // Requirement 5 & 6: Reaches center, completes landing animation, settles at center
       if (model.heloLandingTimer >= model.heloLandingDuration) {
+        model.path.clear();
+        model.isLivePreviewLanding = false;
         position.x = centerPos.dx;
         position.y = centerPos.dy;
         model.position = centerPos;

@@ -66,6 +66,17 @@ class FlightPathComponent extends Component {
     // Render all flight paths directly from each aircraft's live position through its smooth curve
     // so dragging and releasing are 100% visually identical with zero jump or trailing loops.
     for (final aircraft in aircraftList) {
+      // Never render route lines once landing begins, after touchdown, or after a crash.
+      if (aircraft.state == AircraftFlightState.helicopterLanding ||
+          aircraft.state == AircraftFlightState.landingRollout ||
+          aircraft.state == AircraftFlightState.landed ||
+          aircraft.state == AircraftFlightState.crashed ||
+          aircraft.status == AircraftStatus.landing ||
+          aircraft.status == AircraftStatus.landed ||
+          aircraft.status == AircraftStatus.crashed) {
+        continue;
+      }
+
       final isLiveEdited = isActivelyDrawing && aircraft == selected;
       final List<Offset> rawPoints = isLiveEdited
           ? (aircraft.path.isNotEmpty ? aircraft.path : getActiveDrawingPath())

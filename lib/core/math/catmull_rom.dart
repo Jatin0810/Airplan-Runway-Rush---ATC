@@ -261,5 +261,78 @@ class CatmullRomSplineUtil {
     final diff = normalizeAngle(b - a);
     return normalizeAngle(a + diff * t.clamp(0.0, 1.0));
   }
+
+  /// Trims any initial waypoints of [points] that a moving vehicle at [vehiclePos]
+  /// (facing [vehicleHeading]) has already passed or covered along its drawn route,
+  /// so the active/committed path starts forward from the vehicle's current position
+  /// instead of turning back or looping around already-covered points.
+  static List<Offset> trimCoveredRoutePrefix(
+    List<Offset> points,
+    Offset vehiclePos,
+    double vehicleHeading, {
+    bool Function(Offset nextPoint)? canAdvancePast,
+  }) {
+    if (points.length <= 1) return List<Offset>.from(points);
+
+    final pts = List<Offset>.from(points);
+    final fwd = Offset(cos(vehicleHeading), sin(vehicleHeading));
+
+    // Step 1: Sequentially locate the initial contiguous corridor closest to
+    // [vehiclePos] so covered waypoints behind the moving vehicle are trimmed
+    // without falsely jumping to a later return curve.
+    var enteredProximity = false;
+    var bestDist = double.infinity;
+    var bestSegIdx = -1;
+    var bestT = 0.0;
+
+    for (int i = 0; i < pts.length - 1; i++) {
+      final a = pts[i];
+      final b = pts[i + 1];
+      final ab = b - a;
+      final abLen2 = ab.dx * ab.dx + ab.dy * ab.dy;
+      final rawT = abLen2 < 0.001
+          ? 0.0
+          : ((vehiclePos.dx - a.dx) * ab.dx + (vehiclePos.dy - a.dy) * ab.dy) / abLen2;
+      final t = rawT.clamp(0.0, 1.0);
+      final proj = Offset(a.dx + ab.dx * t, a.dy + ab.dy * t);
+      final d = (vehiclePos - proj).distance;
+
+      if (d <= 36.0) {
+        enteredProximity = true;
+      }
+      if (d < bestDist) {
+        bestDist = d;
+        bestSegIdx = i;
+        bestT = t;
+      }
+      if (enteredProximity && d > 54.0) {
+        break;
+      }
+    }
+
+    if (bestSegIdx >= 0 && bestDist <= 34.0 && (bestSegIdx > 0 || bestT > 0.08)) {
+      final candidate = pts.sublist(bestSegIdx + 1);
+      if (candidate.isNotEmpty && (canAdvancePast == null || canAdvancePast(candidate.first))) {
+        pts
+          ..clear()
+          ..addAll(candidate);
+      }
+    }
+
+    // Step 2: Drop tiny behind-the-bumper or right-under-center touch offsets so
+    // the vehicle never loops backward at launch.
+    while (pts.length > 1) {
+      final first = pts.first;
+      final diff = first - vehiclePos;
+      final dist = diff.distance;
+      final forwardDot = diff.dx * fwd.dx + diff.dy * fwd.dy;
+      final shouldTrim = dist <= 12.0 || (dist <= 28.0 && forwardDot <= 4.0);
+      if (!shouldTrim) break;
+      if (canAdvancePast != null && !canAdvancePast(pts[1])) break;
+      pts.removeAt(0);
+    }
+
+    return pts;
+  }
 }
 

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-/// 5 Aircraft Types calibrated on a 1000-unit screen width:
-/// - Apache AH-64 (Helicopter): 30 units/sec (Start)
-/// - A6M Zero (Propeller): 45 units/sec (Start)
-/// - Antonov 225 (Heavy cargo): 60 units/sec (05 landings)
-/// - F-14 Tomcat (Jet): 85 units/sec (15 landings)
-/// - SR-71 (Supersonic): 110 units/sec (30 landings)
+/// 5 Aircraft Types calibrated on a 1000-unit screen width (scaled by 0.7x = 30% slower):
+/// - Apache AH-64 (Helicopter): 21.0 units/sec (Start)
+/// - A6M Zero (Propeller): 31.5 units/sec (Start)
+/// - Antonov 225 (Heavy cargo): 42.0 units/sec (10 landings)
+/// - F-14 Tomcat (Jet): 59.5 units/sec (25 landings)
+/// - SR-71 (Supersonic): 77.0 units/sec (50 landings)
 enum AircraftCategory {
   narrowBody, // SR-71 Supersonic Jet
   wideBodyHeavy, // Antonov 225 Heavy Cargo
@@ -200,19 +200,29 @@ class AircraftModel {
                 : (category == AircraftCategory.narrowBody ? 180.0 : 120.0)),
         path = path ?? [];
 
+  /// Global 30% speed reduction factor (0.7 of original 1.0 baseline speed).
+  static const double speedFactor = 0.7;
+
   static double defaultSpecSpeedForCategory(AircraftCategory category) {
+    final double baseSpeed;
     switch (category) {
       case AircraftCategory.helicopter:
-        return 30.0;
+        baseSpeed = 30.0;
+        break;
       case AircraftCategory.turboprop:
-        return 45.0;
+        baseSpeed = 45.0;
+        break;
       case AircraftCategory.wideBodyHeavy:
-        return 60.0;
+        baseSpeed = 60.0;
+        break;
       case AircraftCategory.militaryFighter:
-        return 85.0;
+        baseSpeed = 85.0;
+        break;
       case AircraftCategory.narrowBody:
-        return 110.0;
+        baseSpeed = 110.0;
+        break;
     }
+    return baseSpeed * speedFactor;
   }
 
   /// Scales [specSpeedOn1000] proportionally to [viewportWidth] relative to 1000 logical units.

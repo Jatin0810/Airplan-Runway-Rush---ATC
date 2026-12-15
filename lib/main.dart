@@ -1,19 +1,27 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'car_game/data/car_progress_manager.dart';
+import 'car_game/presentation/game_hub_screen.dart';
+import 'core/audio/atc_sound_manager.dart';
 import 'core/theme/theme_provider.dart';
-import 'presentation/screens/main_menu_screen.dart';
+import 'data/repositories/level_repository.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Force portrait orientation on mobile devices
+  await GameProgressManager.init();
+  await CarProgressManager.init();
+  await AtcSoundManager().loadSavedPreferences();
+  final themeController = RadarThemeController();
+  await themeController.loadSavedTheme();
+
+  // Lock portrait orientation on handheld mobile devices while preserving edge-to-edge UI
   if (!kIsWeb) {
     await SystemChrome.setPreferredOrientations([
       DeviceOrientation.portraitUp,
     ]);
 
-    // Transparent edge-to-edge system navigation on Android
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
@@ -24,22 +32,34 @@ void main() async {
     );
   }
 
-  runApp(const IndianAtcApp());
+  runApp(IndianAtcApp(themeController: themeController));
 }
 
 class IndianAtcApp extends StatefulWidget {
-  const IndianAtcApp({super.key});
+  final RadarThemeController? themeController;
+
+  const IndianAtcApp({super.key, this.themeController});
 
   @override
   State<IndianAtcApp> createState() => _IndianAtcAppState();
 }
 
 class _IndianAtcAppState extends State<IndianAtcApp> {
-  final RadarThemeController _themeController = RadarThemeController();
+  late final RadarThemeController _themeController;
+  late final bool _ownsController;
+
+  @override
+  void initState() {
+    super.initState();
+    _ownsController = widget.themeController == null;
+    _themeController = widget.themeController ?? RadarThemeController();
+  }
 
   @override
   void dispose() {
-    _themeController.dispose();
+    if (_ownsController) {
+      _themeController.dispose();
+    }
     super.dispose();
   }
 
@@ -52,7 +72,7 @@ class _IndianAtcAppState extends State<IndianAtcApp> {
           final theme = RadarThemeScope.of(context);
 
           return MaterialApp(
-            title: 'Indian ATC – Airport Manager & Radar Simulator',
+            title: 'Indian ATC',
             debugShowCheckedModeBanner: false,
             theme: ThemeData(
               brightness: Brightness.dark,
@@ -60,10 +80,13 @@ class _IndianAtcAppState extends State<IndianAtcApp> {
               useMaterial3: true,
               fontFamily: 'monospace',
             ),
-            // Responsive shell: Fills 100% on mobile; centers with elegant max width on web desktop
+            // Full screen on Android devices/tablets; clean centered viewport on desktop web
             builder: (context, child) {
+              if (!kIsWeb) {
+                return child ?? const SizedBox.shrink();
+              }
               return Container(
-                color: const Color(0xFF030712), // Deep outer background for desktop web
+                color: const Color(0xFF030712),
                 alignment: Alignment.center,
                 child: Container(
                   constraints: const BoxConstraints(maxWidth: 480),
@@ -71,7 +94,7 @@ class _IndianAtcAppState extends State<IndianAtcApp> {
                 ),
               );
             },
-            home: const MainMenuScreen(),
+            home: const GameHubScreen(),
           );
         },
       ),

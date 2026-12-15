@@ -262,7 +262,7 @@ class WaveSpawner {
         'A6M Zero',
         AircraftCategory.turboprop,
         rwy.runwayColor,
-        45.0,
+        AircraftModel.defaultSpecSpeedForCategory(AircraftCategory.turboprop),
         2.1,
       ),
       (
@@ -271,7 +271,7 @@ class WaveSpawner {
         'An-225',
         AircraftCategory.wideBodyHeavy,
         rwy.runwayColor,
-        60.0,
+        AircraftModel.defaultSpecSpeedForCategory(AircraftCategory.wideBodyHeavy),
         1.2,
       ),
       (
@@ -280,7 +280,7 @@ class WaveSpawner {
         'F-14 Tomcat',
         AircraftCategory.militaryFighter,
         rwy.runwayColor,
-        85.0,
+        AircraftModel.defaultSpecSpeedForCategory(AircraftCategory.militaryFighter),
         2.6,
       ),
     ];
@@ -514,7 +514,7 @@ class WaveSpawner {
         final pad = airport.helipads.isNotEmpty
             ? airport.helipads[_random.nextInt(airport.helipads.length)]
             : const HelipadData(id: 'H1', offset: Offset.zero);
-        const specSpeed = 30.0;
+        final specSpeed = AircraftModel.defaultSpecSpeedForCategory(AircraftCategory.helicopter);
         final scaledSpeed = AircraftModel.scaleSpeedForWidth(specSpeed, viewportWidth);
         return AircraftModel(
           id: 'AH64-$_flightCounter',
@@ -541,7 +541,7 @@ class WaveSpawner {
 
       case AircraftCategory.turboprop:
         final rwy = pickRunwayFor(120.0);
-        const specSpeed = 45.0;
+        final specSpeed = AircraftModel.defaultSpecSpeedForCategory(AircraftCategory.turboprop);
         final scaledSpeed = AircraftModel.scaleSpeedForWidth(specSpeed, viewportWidth);
         return AircraftModel(
           id: 'ZERO-$_flightCounter',
@@ -572,7 +572,7 @@ class WaveSpawner {
 
       case AircraftCategory.wideBodyHeavy:
         final rwy = pickRunwayFor(210.0);
-        const specSpeed = 60.0;
+        final specSpeed = AircraftModel.defaultSpecSpeedForCategory(AircraftCategory.wideBodyHeavy);
         final scaledSpeed = AircraftModel.scaleSpeedForWidth(specSpeed, viewportWidth);
         return AircraftModel(
           id: 'AN225-$_flightCounter',
@@ -603,7 +603,7 @@ class WaveSpawner {
 
       case AircraftCategory.militaryFighter:
         final rwy = pickRunwayFor(120.0);
-        const specSpeed = 85.0;
+        final specSpeed = AircraftModel.defaultSpecSpeedForCategory(AircraftCategory.militaryFighter);
         final scaledSpeed = AircraftModel.scaleSpeedForWidth(specSpeed, viewportWidth);
         return AircraftModel(
           id: 'F14-$_flightCounter',
@@ -634,7 +634,7 @@ class WaveSpawner {
 
       case AircraftCategory.narrowBody:
         final rwy = pickRunwayFor(180.0);
-        const specSpeed = 110.0;
+        final specSpeed = AircraftModel.defaultSpecSpeedForCategory(AircraftCategory.narrowBody);
         final scaledSpeed = AircraftModel.scaleSpeedForWidth(specSpeed, viewportWidth);
         return AircraftModel(
           id: 'SR71-$_flightCounter',

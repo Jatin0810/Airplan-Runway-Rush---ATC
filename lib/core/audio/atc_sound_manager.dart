@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Pure Dart procedural in-memory WAV audio synthesizer.
 class WavToneGenerator {
@@ -146,9 +148,21 @@ class AtcSoundManager {
   final AudioPlayer _alertPlayer = AudioPlayer();
   final AudioPlayer _touchdownPlayer = AudioPlayer();
 
+  static const String _mutedPrefKey = 'indian_atc_muted_v1';
+  static const String _hindiPrefKey = 'indian_atc_hindi_voice_v1';
+
   bool isMuted = false;
   bool isHindiVoice = false;
   bool _isTtsSpeaking = false;
+
+  Future<void> loadSavedPreferences() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      isMuted = prefs.getBool(_mutedPrefKey) ?? false;
+      isHindiVoice = prefs.getBool(_hindiPrefKey) ?? false;
+      await _tts.setLanguage(isHindiVoice ? 'hi-IN' : 'en-IN');
+    } catch (_) {}
+  }
 
   late final Uint8List _selectBeepBytes;
   late final Uint8List _vectorAssignedBytes;
@@ -194,18 +208,24 @@ class AtcSoundManager {
 
   void setMuted(bool muted) {
     isMuted = muted;
+    unawaited(_persistBool(_mutedPrefKey, isMuted));
     if (isMuted) {
-      _tts.stop();
-      _sfxPlayer.stop().catchError((_) {});
-      _alertPlayer.stop().catchError((_) {});
-      _touchdownPlayer.stop().catchError((_) {});
+      stopAllAudio();
     }
   }
 
   void toggleLanguage() {
     isHindiVoice = !isHindiVoice;
+    unawaited(_persistBool(_hindiPrefKey, isHindiVoice));
     try {
       _tts.setLanguage(isHindiVoice ? 'hi-IN' : 'en-IN');
+    } catch (_) {}
+  }
+
+  Future<void> _persistBool(String key, bool value) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(key, value);
     } catch (_) {}
   }
 
@@ -263,7 +283,7 @@ class AtcSoundManager {
   void stopAllAudio() {
     _isTtsSpeaking = false;
     try {
-      _tts.stop();
+      _tts.stop().catchError((_) {});
       _sfxPlayer.stop().catchError((_) {});
       _alertPlayer.stop().catchError((_) {});
       _touchdownPlayer.stop().catchError((_) {});

@@ -77,11 +77,13 @@ class _AtcGameplayScreenState extends State<AtcGameplayScreen> with WidgetsBindi
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if ((state == AppLifecycleState.paused || state == AppLifecycleState.inactive) &&
-        _isGameInitialized &&
-        !_game.isGameOver &&
-        !_isPaused) {
-      _pauseGame();
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.detached) {
+      AtcSoundManager().stopAllAudio();
+      if (_isGameInitialized && !_game.isGameOver && !_isPaused) {
+        _pauseGame();
+      }
     }
   }
 
@@ -322,7 +324,19 @@ class _AtcGameplayScreenState extends State<AtcGameplayScreen> with WidgetsBindi
     final theme = RadarThemeScope.of(context);
     final targetLandings = widget.levelData?.targetLandings ?? _activeAirport.targetLandings;
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        if (_game.isGameOver) {
+          Navigator.of(context).pop();
+          return;
+        }
+        if (!_isPaused) {
+          _pauseGame();
+        }
+      },
+      child: Scaffold(
       backgroundColor: theme.airspaceBackground,
       body: Stack(
         children: [
@@ -551,6 +565,7 @@ class _AtcGameplayScreenState extends State<AtcGameplayScreen> with WidgetsBindi
             ),
         ],
       ),
+    ),
     );
   }
 }

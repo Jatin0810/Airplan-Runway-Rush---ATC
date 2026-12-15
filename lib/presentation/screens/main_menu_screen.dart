@@ -4,6 +4,7 @@ import '../../core/theme/theme_provider.dart';
 import '../../data/models/level_data.dart';
 import '../../data/repositories/classic_airport_generator.dart';
 import '../../data/repositories/level_repository.dart';
+import '../widgets/how_to_play_dialog.dart';
 import '../widgets/radar_theme_dialog.dart';
 import 'airport_select_screen.dart';
 import 'atc_gameplay_screen.dart';
@@ -54,7 +55,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                               const SizedBox(width: 8),
                               Flexible(
                                 child: Text(
-                                  'AIRPORTS AUTHORITY OF INDIA (ATC)',
+                                  'SECTOR RADAR CONTROL • ATC SIM',
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: theme.accentColor,
@@ -67,6 +68,16 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
                               ),
                             ],
                           ),
+                        ),
+                        IconButton(
+                          icon: Icon(Icons.help_outline_rounded, color: theme.accentColor, size: 20),
+                          tooltip: 'How to Play & Privacy',
+                          onPressed: () {
+                            showDialog(
+                              context: context,
+                              builder: (_) => HowToPlayDialog(theme: theme),
+                            );
+                          },
                         ),
                         IconButton(
                           icon: Icon(Icons.palette_outlined, color: theme.accentColor, size: 20),
@@ -393,7 +404,7 @@ class _MainMenuScreenState extends State<MainMenuScreen> {
 
               // Bottom Footer
               Text(
-                'Indian ATC v1.1 • Multi-Runway Radar • Pixel-Exact Vector Control',
+                'Indian ATC v1.0.0 • Multi-Runway Radar • Pixel-Exact Vector Control',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: theme.textSecondary.withValues(alpha: 0.6),
