@@ -121,11 +121,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Preserves game title & safe sim badge without government authority claim
-      expect(find.text('INDIAN ATC'), findsOneWidget);
-      expect(find.text('SECTOR RADAR CONTROL • ATC SIM'), findsOneWidget);
+      // Preserves clean Figma SELECT GAME MODE header & cards without government authority claim
+      expect(find.text('SELECT GAME MODE'), findsOneWidget);
+      expect(find.text('Choose your challenge.'), findsOneWidget);
+      expect(find.text('CLASSIC MODE'), findsOneWidget);
+      expect(find.text('LEVEL CHALLENGE'), findsOneWidget);
+      expect(find.text('AIRPORT SELECT'), findsOneWidget);
       expect(find.textContaining('AIRPORTS AUTHORITY OF INDIA'), findsNothing);
-      expect(find.textContaining('Indian ATC v1.0.0'), findsOneWidget);
 
       // Open How To Play & Privacy dialog
       await tester.tap(find.byIcon(Icons.help_outline_rounded));

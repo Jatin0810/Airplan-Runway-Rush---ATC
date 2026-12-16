@@ -10,10 +10,12 @@ import '../data/car_models.dart';
 class ArcadePalette {
   const ArcadePalette._();
 
-  // Cheerful casual-game Sky Blue canvas (reference Screens 1, 2, 3)
-  static const Color skyCanvasTop = Color(0xFF149FE6);
-  static const Color skyCanvasMid = Color(0xFF0A8ED6);
-  static const Color skyCanvasBottom = Color(0xFF077CC0);
+  // Cheerful casual-game Sky Blue primary canvas (#36ADDF)
+  static const Color primaryBackground = Color(0xFF36ADDF);
+  static const Color skyCanvasTop = primaryBackground;
+  static const Color skyCanvasMid = primaryBackground;
+  static const Color skyCanvasBottom = primaryBackground;
+  static const Color dialogSurface = Color(0xFF1986BA);
 
   // Action & accent colors
   static const Color orangeAction = Color(0xFFF97316);
@@ -106,12 +108,14 @@ class SkyArcadeBackdrop extends StatelessWidget {
   final Widget child;
   final Color topColor;
   final Color bottomColor;
+  final bool showDecorations;
 
   const SkyArcadeBackdrop({
     super.key,
     required this.child,
     this.topColor = ArcadePalette.skyCanvasTop,
     this.bottomColor = ArcadePalette.skyCanvasBottom,
+    this.showDecorations = false,
   });
 
   @override
@@ -121,7 +125,13 @@ class SkyArcadeBackdrop extends StatelessWidget {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [topColor, ArcadePalette.skyCanvasMid, bottomColor],
+          colors: showDecorations
+              ? [
+                  const Color(0xFF47BEEC),
+                  ArcadePalette.primaryBackground,
+                  const Color(0xFF2196C9),
+                ]
+              : [topColor, ArcadePalette.skyCanvasMid, bottomColor],
           stops: const [0.0, 0.55, 1.0],
         ),
       ),
@@ -129,7 +139,9 @@ class SkyArcadeBackdrop extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           IgnorePointer(
-            child: CustomPaint(painter: _SkyRaysPainter()),
+            child: CustomPaint(
+              painter: _SkyRaysPainter(showDecorations: showDecorations),
+            ),
           ),
           child,
         ],
@@ -139,6 +151,44 @@ class SkyArcadeBackdrop extends StatelessWidget {
 }
 
 class _SkyRaysPainter extends CustomPainter {
+  final bool showDecorations;
+
+  const _SkyRaysPainter({this.showDecorations = false});
+
+  void _drawCloud(Canvas canvas, Offset c, double scale, double alpha) {
+    final fill = Paint()..color = Colors.white.withValues(alpha: alpha);
+    final shadow = Paint()..color = const Color(0xFF0E6BA0).withValues(alpha: alpha * 0.35);
+
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(c.dx, c.dy + 5 * scale), width: 88 * scale, height: 24 * scale),
+        Radius.circular(12 * scale),
+      ),
+      shadow,
+    );
+    canvas.drawCircle(Offset(c.dx - 24 * scale, c.dy + 2 * scale), 15 * scale, fill);
+    canvas.drawCircle(Offset(c.dx - 4 * scale, c.dy - 8 * scale), 21 * scale, fill);
+    canvas.drawCircle(Offset(c.dx + 19 * scale, c.dy - 2 * scale), 16 * scale, fill);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(c.dx, c.dy + 6 * scale), width: 84 * scale, height: 22 * scale),
+        Radius.circular(11 * scale),
+      ),
+      fill,
+    );
+  }
+
+  void _drawSparkle(Canvas canvas, Offset c, double r, double alpha) {
+    final p = Path()
+      ..moveTo(c.dx, c.dy - r)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx + r, c.dy)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy + r)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx - r, c.dy)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy - r)
+      ..close();
+    canvas.drawPath(p, Paint()..color = Colors.white.withValues(alpha: alpha));
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final centerGlow = Paint()
@@ -146,15 +196,50 @@ class _SkyRaysPainter extends CustomPainter {
         center: const Alignment(0, -0.15),
         radius: 0.78,
         colors: [
-          const Color(0xFF47C5FF).withValues(alpha: 0.28),
+          const Color(0xFF63C3EC).withValues(alpha: showDecorations ? 0.30 : 0.22),
           Colors.transparent,
         ],
       ).createShader(Offset.zero & size);
     canvas.drawRect(Offset.zero & size, centerGlow);
+
+    if (!showDecorations) return;
+
+    // Subtle arcade diagonal speed lines
+    final speedPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.11)
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round;
+    for (final line in [
+      (0.04, 0.14, 0.18, 0.08),
+      (0.82, 0.10, 0.96, 0.04),
+      (0.06, 0.50, 0.17, 0.45),
+      (0.84, 0.62, 0.97, 0.56),
+      (0.08, 0.80, 0.21, 0.74),
+    ]) {
+      canvas.drawLine(
+        Offset(size.width * line.$1, size.height * line.$2),
+        Offset(size.width * line.$3, size.height * line.$4),
+        speedPaint,
+      );
+    }
+
+    // Soft floating clouds keeping center uncluttered
+    _drawCloud(canvas, Offset(size.width * 0.10, size.height * 0.16), 0.78, 0.24);
+    _drawCloud(canvas, Offset(size.width * 0.91, size.height * 0.22), 0.85, 0.22);
+    _drawCloud(canvas, Offset(size.width * 0.14, size.height * 0.84), 0.70, 0.16);
+    _drawCloud(canvas, Offset(size.width * 0.92, size.height * 0.78), 0.75, 0.18);
+
+    // Subtle arcade sparkles
+    _drawSparkle(canvas, Offset(size.width * 0.22, size.height * 0.13), 7, 0.55);
+    _drawSparkle(canvas, Offset(size.width * 0.83, size.height * 0.15), 6, 0.48);
+    _drawSparkle(canvas, Offset(size.width * 0.11, size.height * 0.41), 5, 0.40);
+    _drawSparkle(canvas, Offset(size.width * 0.90, size.height * 0.44), 6, 0.45);
+    _drawSparkle(canvas, Offset(size.width * 0.85, size.height * 0.84), 5, 0.40);
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _SkyRaysPainter oldDelegate) =>
+      oldDelegate.showDecorations != showDecorations;
 }
 
 /// Bold cartoon game font effect: solid ink-black outline stroke painted behind
@@ -330,6 +415,141 @@ class SkewArcadeButton extends StatelessWidget {
                     strokeWidth: 2.6,
                     maxLines: 1,
                     letterSpacing: 0.6,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Glossy 3D cartoon CTA button with tactile press compression and top sheen.
+class GlossyPlayButton extends StatefulWidget {
+  final String label;
+  final List<Color> gradientColors;
+  final Color lipColor;
+  final Color textColor;
+  final VoidCallback? onTap;
+  final IconData icon;
+  final double fontSize;
+  final EdgeInsetsGeometry padding;
+
+  const GlossyPlayButton({
+    super.key,
+    required this.label,
+    required this.gradientColors,
+    required this.lipColor,
+    this.textColor = Colors.white,
+    required this.onTap,
+    this.icon = Icons.play_arrow_rounded,
+    this.fontSize = 13.5,
+    this.padding = const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+  });
+
+  @override
+  State<GlossyPlayButton> createState() => _GlossyPlayButtonState();
+}
+
+class _GlossyPlayButtonState extends State<GlossyPlayButton> {
+  bool _pressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final lipDepth = _pressed ? 1.5 : 4.5;
+    final topPush = 4.5 - lipDepth;
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapUp: (_) {
+        setState(() => _pressed = false);
+        widget.onTap?.call();
+      },
+      onTapCancel: () => setState(() => _pressed = false),
+      child: AnimatedPadding(
+        duration: const Duration(milliseconds: 70),
+        padding: EdgeInsets.only(top: topPush),
+        child: Container(
+          decoration: BoxDecoration(
+            color: widget.lipColor,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: ArcadePalette.inkStroke, width: 2.0),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.32),
+                offset: const Offset(0, 4),
+                blurRadius: 6,
+              ),
+            ],
+          ),
+          padding: EdgeInsets.only(bottom: lipDepth),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(11.5),
+            child: Stack(
+              children: [
+                Container(
+                  padding: widget.padding,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: widget.gradientColors,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 20,
+                        height: 20,
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.22),
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          widget.icon,
+                          color: widget.textColor,
+                          size: 16,
+                        ),
+                      ),
+                      const SizedBox(width: 7),
+                      Flexible(
+                        child: ComicOutlineText(
+                          widget.label,
+                          fontSize: widget.fontSize,
+                          fillColor: widget.textColor,
+                          strokeWidth: 3.0,
+                          maxLines: 1,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                // Top glossy arcade highlight
+                Positioned(
+                  top: 2,
+                  left: 6,
+                  right: 6,
+                  height: 10,
+                  child: IgnorePointer(
+                    child: Container(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.white.withValues(alpha: 0.48),
+                            Colors.white.withValues(alpha: 0.04),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ],
@@ -620,11 +840,13 @@ class CartoonDockItem extends StatelessWidget {
   }
 }
 
-/// Crisp Cartoon Icons for bottom bars (Podium, Trophy, Store/Themes, Gear, Info, Lock, Guide, Language).
+/// Crisp Cartoon Icons for bottom bars (Podium, Trophy, Medal, Store/Themes, Palette, Gear, Info, Lock, Guide, Language).
 enum CartoonIconType {
   podium,
   trophy,
+  medal,
   store,
+  palette,
   gear,
   infoBubble,
   padlock,
@@ -671,29 +893,96 @@ class CartoonIconPainter extends CustomPainter {
         break;
 
       case CartoonIconType.trophy:
-        // Laurel leaves
-        canvas.drawCircle(Offset(w * 0.50, h * 0.50), w * 0.34, Paint()..color = const Color(0xFF16A34A));
-        canvas.drawCircle(Offset(w * 0.50, h * 0.50), w * 0.34, stroke);
+        // Handle arcs
+        final handlePaint = Paint()
+          ..color = const Color(0xFFF59E0B)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.2;
+        canvas.drawArc(
+          Rect.fromLTWH(w * 0.14, h * 0.20, w * 0.24, h * 0.30),
+          pi * 0.5,
+          pi,
+          false,
+          handlePaint,
+        );
+        canvas.drawArc(
+          Rect.fromLTWH(w * 0.62, h * 0.20, w * 0.24, h * 0.30),
+          -pi * 0.5,
+          pi,
+          false,
+          handlePaint,
+        );
         final cup = Path()
-          ..moveTo(w * 0.28, h * 0.24)
-          ..lineTo(w * 0.72, h * 0.24)
-          ..lineTo(w * 0.64, h * 0.60)
-          ..lineTo(w * 0.36, h * 0.60)
+          ..moveTo(w * 0.24, h * 0.16)
+          ..lineTo(w * 0.76, h * 0.16)
+          ..quadraticBezierTo(w * 0.72, h * 0.54, w * 0.56, h * 0.58)
+          ..lineTo(w * 0.44, h * 0.58)
+          ..quadraticBezierTo(w * 0.28, h * 0.54, w * 0.24, h * 0.16)
           ..close();
         canvas.drawPath(cup, Paint()..color = ArcadePalette.goldBright);
+        // Gloss highlight
+        canvas.drawLine(
+          Offset(w * 0.34, h * 0.23),
+          Offset(w * 0.38, h * 0.46),
+          Paint()
+            ..color = Colors.white.withValues(alpha: 0.65)
+            ..strokeWidth = 2.6
+            ..strokeCap = StrokeCap.round,
+        );
         canvas.drawPath(cup, stroke);
         canvas.drawRect(
-          Rect.fromLTWH(w * 0.43, h * 0.60, w * 0.14, h * 0.16),
+          Rect.fromLTWH(w * 0.43, h * 0.58, w * 0.14, h * 0.16),
           Paint()..color = const Color(0xFFEAB308),
         );
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.32, h * 0.74, w * 0.36, h * 0.14), const Radius.circular(3)),
-          Paint()..color = const Color(0xFF78350F),
-        );
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(Rect.fromLTWH(w * 0.32, h * 0.74, w * 0.36, h * 0.14), const Radius.circular(3)),
+        canvas.drawRect(
+          Rect.fromLTWH(w * 0.43, h * 0.58, w * 0.14, h * 0.16),
           stroke,
         );
+        final baseRect = RRect.fromRectAndRadius(
+          Rect.fromLTWH(w * 0.28, h * 0.74, w * 0.44, h * 0.15),
+          const Radius.circular(3.5),
+        );
+        canvas.drawRRect(baseRect, Paint()..color = const Color(0xFF92400E));
+        canvas.drawRRect(baseRect, stroke);
+        break;
+
+      case CartoonIconType.medal:
+        // Blue & red V-ribbon straps
+        final leftRibbon = Path()
+          ..moveTo(w * 0.24, h * 0.10)
+          ..lineTo(w * 0.42, h * 0.10)
+          ..lineTo(w * 0.52, h * 0.42)
+          ..lineTo(w * 0.36, h * 0.42)
+          ..close();
+        final rightRibbon = Path()
+          ..moveTo(w * 0.58, h * 0.10)
+          ..lineTo(w * 0.76, h * 0.10)
+          ..lineTo(w * 0.64, h * 0.42)
+          ..lineTo(w * 0.48, h * 0.42)
+          ..close();
+        canvas.drawPath(leftRibbon, Paint()..color = const Color(0xFF2563EB));
+        canvas.drawPath(leftRibbon, stroke);
+        canvas.drawPath(rightRibbon, Paint()..color = const Color(0xFFEF4444));
+        canvas.drawPath(rightRibbon, stroke);
+        // Gold medallion circle
+        final mCenter = Offset(w * 0.50, h * 0.62);
+        canvas.drawCircle(mCenter, w * 0.28, Paint()..color = const Color(0xFFF59E0B));
+        canvas.drawCircle(mCenter, w * 0.22, Paint()..color = ArcadePalette.goldBright);
+        canvas.drawCircle(mCenter, w * 0.28, stroke);
+        // Star in center
+        final star = Path();
+        for (int i = 0; i < 10; i++) {
+          final r = i.isEven ? w * 0.13 : w * 0.058;
+          final a = -pi / 2 + i * pi / 5;
+          final pt = Offset(mCenter.dx + cos(a) * r, mCenter.dy + sin(a) * r);
+          if (i == 0) {
+            star.moveTo(pt.dx, pt.dy);
+          } else {
+            star.lineTo(pt.dx, pt.dy);
+          }
+        }
+        star.close();
+        canvas.drawPath(star, Paint()..color = Colors.white.withValues(alpha: 0.9));
         break;
 
       case CartoonIconType.store:
@@ -708,6 +997,30 @@ class CartoonIconPainter extends CustomPainter {
         canvas.drawRect(Rect.fromLTWH(w * 0.36, h * 0.22, w * 0.14, h * 0.22), Paint()..color = Colors.white);
         canvas.drawRect(Rect.fromLTWH(w * 0.64, h * 0.22, w * 0.14, h * 0.22), Paint()..color = Colors.white);
         canvas.drawRRect(RRect.fromRectAndRadius(awning, const Radius.circular(4)), stroke);
+        break;
+
+      case CartoonIconType.palette:
+        final pal = Path()
+          ..moveTo(w * 0.50, h * 0.14)
+          ..cubicTo(w * 0.82, h * 0.14, w * 0.88, h * 0.44, w * 0.78, h * 0.62)
+          ..cubicTo(w * 0.72, h * 0.72, w * 0.60, h * 0.62, w * 0.58, h * 0.74)
+          ..cubicTo(w * 0.56, h * 0.88, w * 0.30, h * 0.88, w * 0.20, h * 0.72)
+          ..cubicTo(w * 0.08, h * 0.52, w * 0.18, h * 0.14, w * 0.50, h * 0.14)
+          ..close();
+        canvas.drawPath(pal, Paint()..color = const Color(0xFFFDE68A));
+        canvas.drawPath(pal, stroke);
+        // Vibrant color dabs
+        for (final dab in [
+          (0.32, 0.36, const Color(0xFFEF4444)),
+          (0.52, 0.27, const Color(0xFFF97316)),
+          (0.70, 0.38, const Color(0xFF22C55E)),
+          (0.66, 0.56, const Color(0xFF3B82F6)),
+        ]) {
+          canvas.drawCircle(Offset(w * dab.$1, h * dab.$2), w * 0.075, Paint()..color = dab.$3);
+        }
+        // Thumb hole
+        canvas.drawCircle(Offset(w * 0.34, h * 0.64), w * 0.085, Paint()..color = const Color(0xFF0C456E));
+        canvas.drawCircle(Offset(w * 0.34, h * 0.64), w * 0.085, stroke);
         break;
 
       case CartoonIconType.gear:
@@ -844,14 +1157,16 @@ class CartoonIconPainter extends CustomPainter {
   bool shouldRepaint(covariant CartoonIconPainter oldDelegate) => oldDelegate.type != type;
 }
 
-/// Top-down floating detailed Propeller/Jet aircraft artwork with ground shadow (Reference Screen 1 vibe).
+/// Top-down floating detailed Propeller/Jet aircraft artwork with 3D shading & ground shadow.
 class HeroAirplaneArtPainter extends CustomPainter {
   final Color fuselageColor;
   final Color stripeColor;
+  final double angle;
 
   const HeroAirplaneArtPainter({
-    this.fuselageColor = const Color(0xFFF1F5F9),
-    this.stripeColor = const Color(0xFFF59E0B),
+    this.fuselageColor = const Color(0xFFF8FAFC),
+    this.stripeColor = const Color(0xFFF97316),
+    this.angle = 0.0,
   });
 
   @override
@@ -867,72 +1182,125 @@ class HeroAirplaneArtPainter extends CustomPainter {
     Path planeOutlinePath(double scale) {
       return Path()
         ..moveTo(0, -s * 0.92 * scale)
-        ..cubicTo(s * 0.12 * scale, -s * 0.72 * scale, s * 0.14 * scale, -s * 0.35 * scale, s * 0.16 * scale, -s * 0.25 * scale)
-        ..lineTo(s * 1.05 * scale, -s * 0.22 * scale)
-        ..lineTo(s * 1.02 * scale, s * 0.14 * scale)
+        ..cubicTo(s * 0.13 * scale, -s * 0.72 * scale, s * 0.15 * scale, -s * 0.35 * scale, s * 0.17 * scale, -s * 0.25 * scale)
+        ..lineTo(s * 1.05 * scale, -s * 0.18 * scale)
+        ..lineTo(s * 1.00 * scale, s * 0.16 * scale)
         ..lineTo(s * 0.16 * scale, s * 0.18 * scale)
         ..lineTo(s * 0.10 * scale, s * 0.66 * scale)
-        ..lineTo(s * 0.42 * scale, s * 0.72 * scale)
-        ..lineTo(s * 0.38 * scale, s * 0.92 * scale)
-        ..lineTo(0, s * 0.86 * scale)
-        ..lineTo(-s * 0.38 * scale, s * 0.92 * scale)
-        ..lineTo(-s * 0.42 * scale, s * 0.72 * scale)
+        ..lineTo(s * 0.44 * scale, s * 0.74 * scale)
+        ..lineTo(s * 0.39 * scale, s * 0.93 * scale)
+        ..lineTo(0, s * 0.85 * scale)
+        ..lineTo(-s * 0.39 * scale, s * 0.93 * scale)
+        ..lineTo(-s * 0.44 * scale, s * 0.74 * scale)
         ..lineTo(-s * 0.10 * scale, s * 0.66 * scale)
         ..lineTo(-s * 0.16 * scale, s * 0.18 * scale)
-        ..lineTo(-s * 1.02 * scale, s * 0.14 * scale)
-        ..lineTo(-s * 1.05 * scale, -s * 0.22 * scale)
-        ..lineTo(-s * 0.16 * scale, -s * 0.25 * scale)
-        ..cubicTo(-s * 0.14 * scale, -s * 0.35 * scale, -s * 0.12 * scale, -s * 0.72 * scale, 0, -s * 0.92 * scale)
+        ..lineTo(-s * 1.00 * scale, s * 0.16 * scale)
+        ..lineTo(-s * 1.05 * scale, -s * 0.18 * scale)
+        ..lineTo(-s * 0.17 * scale, -s * 0.25 * scale)
+        ..cubicTo(-s * 0.15 * scale, -s * 0.35 * scale, -s * 0.13 * scale, -s * 0.72 * scale, 0, -s * 0.92 * scale)
         ..close();
     }
 
-    // Offset ground shadow
+    // Offset drop shadow
     canvas.save();
-    canvas.translate(c.dx + 4, c.dy + 10);
-    canvas.drawPath(planeOutlinePath(0.95), Paint()..color = Colors.black.withValues(alpha: 0.28));
+    canvas.translate(c.dx + 5, c.dy + 11);
+    canvas.rotate(angle);
+    canvas.drawPath(planeOutlinePath(0.95), Paint()..color = Colors.black.withValues(alpha: 0.30));
     canvas.restore();
 
     canvas.save();
     canvas.translate(c.dx, c.dy);
+    canvas.rotate(angle);
+
+    // Subtle contrail / exhaust streaks behind wings
+    final trailPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.50)
+      ..strokeWidth = 2.6
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(Offset(-s * 0.48, s * 0.24), Offset(-s * 0.48, s * 0.78), trailPaint);
+    canvas.drawLine(Offset(s * 0.48, s * 0.24), Offset(s * 0.48, s * 0.78), trailPaint);
+
+    // Wing engine pods
+    for (final ex in [-s * 0.48, s * 0.48]) {
+      final pod = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(ex, -s * 0.16), width: s * 0.16, height: s * 0.28),
+        const Radius.circular(5),
+      );
+      canvas.drawRRect(pod, Paint()..color = const Color(0xFF94A3B8));
+      canvas.drawRRect(pod, outline);
+    }
+
     final shape = planeOutlinePath(1.0);
-    canvas.drawPath(shape, Paint()..color = fuselageColor);
-    // Wing stripes
-    canvas.drawRect(
-      Rect.fromCenter(center: Offset(-s * 0.52, -s * 0.04), width: s * 0.13, height: s * 0.36),
-      Paint()..color = ArcadePalette.inkStroke,
+    canvas.drawPath(
+      shape,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            fuselageColor,
+            Color.lerp(fuselageColor, const Color(0xFFCBD5E1), 0.55)!,
+          ],
+        ).createShader(Rect.fromCenter(center: Offset.zero, width: s * 2.1, height: s * 1.9)),
     );
+
+    // Orange wingtip & tail accents
     canvas.drawRect(
-      Rect.fromCenter(center: Offset(s * 0.52, -s * 0.04), width: s * 0.13, height: s * 0.36),
-      Paint()..color = ArcadePalette.inkStroke,
-    );
-    // Amber nose cowling & tail tip
-    canvas.drawOval(
-      Rect.fromCenter(center: Offset(0, -s * 0.76), width: s * 0.20, height: s * 0.24),
+      Rect.fromCenter(center: Offset(-s * 0.86, -s * 0.01), width: s * 0.16, height: s * 0.28),
       Paint()..color = stripeColor,
     );
-    // Propeller blur disc & blades
+    canvas.drawRect(
+      Rect.fromCenter(center: Offset(s * 0.86, -s * 0.01), width: s * 0.16, height: s * 0.28),
+      Paint()..color = stripeColor,
+    );
+    // Nose cone & fuselage racing stripe
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(0, -s * 0.77), width: s * 0.22, height: s * 0.24),
+      Paint()..color = stripeColor,
+    );
+    canvas.drawRect(
+      Rect.fromCenter(center: Offset(0, s * 0.45), width: s * 0.07, height: s * 0.56),
+      Paint()..color = stripeColor,
+    );
+
+    // Propeller halo & blades
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(0, -s * 0.94), width: s * 0.76, height: s * 0.16),
+      Paint()..color = const Color(0xFFFACC15).withValues(alpha: 0.35),
+    );
     canvas.drawLine(
-      Offset(-s * 0.38, -s * 0.92),
-      Offset(s * 0.38, -s * 0.92),
+      Offset(-s * 0.38, -s * 0.93),
+      Offset(s * 0.38, -s * 0.93),
       Paint()
-        ..color = stripeColor
-        ..strokeWidth = 3.5
+        ..color = const Color(0xFFFACC15)
+        ..strokeWidth = 3.6
         ..strokeCap = StrokeCap.round,
     );
     canvas.drawPath(shape, outline);
-    // Cockpit canopy
+
+    // Glossy 3D cockpit canopy
     final canopy = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: Offset(0, s * 0.06), width: s * 0.18, height: s * 0.42),
+      Rect.fromCenter(center: Offset(0, -s * 0.12), width: s * 0.20, height: s * 0.34),
       const Radius.circular(8),
     );
-    canvas.drawRRect(canopy, Paint()..color = const Color(0xFF1E3A5F));
+    canvas.drawRRect(canopy, Paint()..color = const Color(0xFF0F294A));
+    canvas.drawLine(
+      Offset(-s * 0.04, -s * 0.22),
+      Offset(-s * 0.04, -s * 0.02),
+      Paint()
+        ..color = const Color(0xFF7DD3FC).withValues(alpha: 0.85)
+        ..strokeWidth = 2.4
+        ..strokeCap = StrokeCap.round,
+    );
     canvas.drawRRect(canopy, outline);
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(covariant HeroAirplaneArtPainter oldDelegate) =>
-      oldDelegate.fuselageColor != fuselageColor || oldDelegate.stripeColor != stripeColor;
+      oldDelegate.fuselageColor != fuselageColor ||
+      oldDelegate.stripeColor != stripeColor ||
+      oldDelegate.angle != angle;
 }
 
 /// Top-down floating detailed Car artwork with headlights, racing stripes & drop shadow.
@@ -989,25 +1357,53 @@ class HeroCarArtPainter extends CustomPainter {
 
     final bodyRect = Rect.fromCenter(center: Offset.zero, width: carW, height: carH);
     final bodyRR = RRect.fromRectAndRadius(bodyRect, const Radius.circular(13));
-    canvas.drawRRect(bodyRR, Paint()..color = bodyColor);
+    canvas.drawRRect(
+      bodyRR,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.lerp(bodyColor, Colors.white, 0.16)!,
+            bodyColor,
+            Color.lerp(bodyColor, Colors.black, 0.18)!,
+          ],
+        ).createShader(bodyRect),
+    );
 
-    // Racing stripes
+    // Twin racing stripes
     canvas.drawRect(
       Rect.fromCenter(center: Offset(-carW * 0.12, 0), width: carW * 0.14, height: carH * 0.94),
-      Paint()..color = accentColor.withValues(alpha: 0.9),
+      Paint()..color = accentColor.withValues(alpha: 0.92),
     );
     canvas.drawRect(
       Rect.fromCenter(center: Offset(carW * 0.12, 0), width: carW * 0.14, height: carH * 0.94),
-      Paint()..color = accentColor.withValues(alpha: 0.9),
+      Paint()..color = accentColor.withValues(alpha: 0.92),
     );
     canvas.drawRRect(bodyRR, outline);
 
-    // Windshield & Cabin Roof
+    // Rear sport spoiler wing
+    final spoilerRR = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(0, carH * 0.41), width: carW * 0.96, height: carH * 0.10),
+      const Radius.circular(3),
+    );
+    canvas.drawRRect(spoilerRR, Paint()..color = Color.lerp(bodyColor, Colors.black, 0.25)!);
+    canvas.drawRRect(spoilerRR, outline);
+
+    // Windshield & Cabin Roof with glossy highlight
     final glassRR = RRect.fromRectAndRadius(
       Rect.fromCenter(center: Offset(0, -carH * 0.03), width: carW * 0.72, height: carH * 0.44),
       const Radius.circular(8),
     );
     canvas.drawRRect(glassRR, Paint()..color = const Color(0xFF0F294A));
+    canvas.drawLine(
+      Offset(-carW * 0.20, -carH * 0.18),
+      Offset(carW * 0.10, -carH * 0.12),
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.45)
+        ..strokeWidth = 2.6
+        ..strokeCap = StrokeCap.round,
+    );
     canvas.drawRRect(glassRR, outline);
 
     final roofRR = RRect.fromRectAndRadius(
@@ -1016,6 +1412,18 @@ class HeroCarArtPainter extends CustomPainter {
     );
     canvas.drawRRect(roofRR, Paint()..color = Color.lerp(bodyColor, Colors.white, 0.22)!);
     canvas.drawRRect(roofRR, outline);
+
+    // Soft headlight glow beams
+    canvas.drawCircle(
+      Offset(-carW * 0.30, -carH * 0.50),
+      8.0,
+      Paint()..color = const Color(0xFFFEF08A).withValues(alpha: 0.28),
+    );
+    canvas.drawCircle(
+      Offset(carW * 0.30, -carH * 0.50),
+      8.0,
+      Paint()..color = const Color(0xFFFEF08A).withValues(alpha: 0.28),
+    );
 
     // Headlights & Taillights
     canvas.drawCircle(Offset(-carW * 0.30, -carH * 0.44), 4.2, Paint()..color = const Color(0xFFFEF08A));

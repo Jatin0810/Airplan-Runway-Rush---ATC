@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../car_game/presentation/car_game_ui_kit.dart';
 import '../../core/theme/atc_colors.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../data/models/level_data.dart';
@@ -40,7 +41,7 @@ class _LevelSelectScreenState extends State<LevelSelectScreen> {
         .toList();
 
     return Scaffold(
-      backgroundColor: theme.airspaceBackground,
+      backgroundColor: ArcadePalette.primaryBackground,
       appBar: AppBar(
         backgroundColor: theme.hudSurface,
         elevation: 0,
@@ -181,12 +182,12 @@ class _LevelSelectScreenState extends State<LevelSelectScreen> {
                         decoration: BoxDecoration(
                           color: isUnlocked
                               ? theme.hudSurface
-                              : Colors.black.withValues(alpha: 0.3),
+                              : const Color(0xCC0F172A),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
                             color: isUnlocked
                                 ? (stars > 0 ? theme.accentColor : theme.hudBorder)
-                                : theme.hudBorder.withValues(alpha: 0.3),
+                                : Colors.white24,
                             width: isUnlocked && stars == 3 ? 1.6 : 1.0,
                           ),
                         ),
@@ -194,17 +195,17 @@ class _LevelSelectScreenState extends State<LevelSelectScreen> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             if (!isUnlocked) ...[
-                              Icon(
+                              const Icon(
                                 Icons.lock_rounded,
                                 size: 18,
-                                color: theme.textSecondary.withValues(alpha: 0.4),
+                                color: Colors.white60,
                               ),
                               const SizedBox(height: 4),
                             ],
                             Text(
                               '${level.levelNumber}',
                               style: TextStyle(
-                                color: isUnlocked ? theme.textPrimary : theme.textSecondary.withValues(alpha: 0.5),
+                                color: isUnlocked ? theme.textPrimary : Colors.white70,
                                 fontFamily: 'monospace',
                                 fontWeight: FontWeight.bold,
                                 fontSize: 16,

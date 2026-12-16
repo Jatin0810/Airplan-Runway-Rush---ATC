@@ -1,11 +1,11 @@
 {
-    "name": "indian_atc",
-    "short_name": "indian_atc",
+    "name": "Route Blitz",
+    "short_name": "Route Blitz",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#36ADDF",
+    "theme_color": "#36ADDF",
+    "description": "Route Blitz - Plane Air Traffic Control and Car Traffic Arcade Game.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

@@ -2,7 +2,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
-        android:label="indian_atc"
+        android:label="Route Blitz"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"

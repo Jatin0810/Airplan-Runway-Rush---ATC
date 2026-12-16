@@ -11,8 +11,10 @@ import 'package:indian_atc/car_game/presentation/car_main_menu_screen.dart';
 import 'package:indian_atc/car_game/presentation/game_hub_screen.dart';
 import 'package:indian_atc/car_game/presentation/game_settings_screen.dart';
 import 'package:indian_atc/core/audio/atc_sound_manager.dart';
+import 'package:indian_atc/core/constants/app_strings.dart';
 import 'package:indian_atc/core/theme/theme_provider.dart';
 import 'package:indian_atc/data/repositories/level_repository.dart';
+import 'package:indian_atc/presentation/screens/main_menu_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -109,6 +111,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 20));
 
     await tester.pumpWidget(wrapForGolden(const GameHubScreen()));
+    await tester.runAsync(() async {
+      final element = tester.element(find.byType(GameHubScreen));
+      await precacheImage(const AssetImage(AppStrings.appLogoAsset), element);
+    });
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(GameHubScreen),
@@ -120,6 +126,13 @@ void main() {
     await expectLater(
       find.byType(CarMainMenuScreen),
       matchesGoldenFile('goldens/car_ui_main_menu.png'),
+    );
+
+    await tester.pumpWidget(wrapForGolden(const MainMenuScreen()));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MainMenuScreen),
+      matchesGoldenFile('goldens/air_ui_main_menu.png'),
     );
 
     await tester.pumpWidget(wrapForGolden(const CarLevelSelectScreen(initialTab: 0)));

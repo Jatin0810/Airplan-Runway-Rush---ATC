@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../car_game/presentation/car_game_ui_kit.dart';
+import '../../core/constants/app_strings.dart';
 import '../../core/theme/theme_provider.dart';
 import '../../data/repositories/airport_repository.dart';
 import 'atc_gameplay_screen.dart';
@@ -12,12 +14,12 @@ class AirportSelectScreen extends StatelessWidget {
     final stages = AirportRepository.stages;
 
     return Scaffold(
-      backgroundColor: theme.airspaceBackground,
+      backgroundColor: ArcadePalette.primaryBackground,
       appBar: AppBar(
         backgroundColor: theme.hudSurface,
         elevation: 0,
         title: Text(
-          'INDIAN AIRPORTS & SECTORS',
+          AppStrings.airportsHeader,
           style: TextStyle(
             color: theme.accentColor,
             fontFamily: 'monospace',

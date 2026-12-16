@@ -2,10 +2,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'car_game/data/car_progress_manager.dart';
-import 'car_game/presentation/game_hub_screen.dart';
+import 'car_game/presentation/car_game_ui_kit.dart';
 import 'core/audio/atc_sound_manager.dart';
+import 'core/constants/app_strings.dart';
 import 'core/theme/theme_provider.dart';
 import 'data/repositories/level_repository.dart';
+import 'presentation/screens/splash_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -69,14 +71,13 @@ class _IndianAtcAppState extends State<IndianAtcApp> {
       controller: _themeController,
       child: Builder(
         builder: (context) {
-          final theme = RadarThemeScope.of(context);
-
           return MaterialApp(
-            title: 'Indian ATC',
+            title: AppStrings.appName,
             debugShowCheckedModeBanner: false,
             theme: ThemeData(
               brightness: Brightness.dark,
-              scaffoldBackgroundColor: theme.airspaceBackground,
+              primaryColor: ArcadePalette.primaryBackground,
+              scaffoldBackgroundColor: ArcadePalette.primaryBackground,
               useMaterial3: true,
               fontFamily: 'monospace',
             ),
@@ -94,7 +95,7 @@ class _IndianAtcAppState extends State<IndianAtcApp> {
                 ),
               );
             },
-            home: const GameHubScreen(),
+            home: const SplashScreen(),
           );
         },
       ),

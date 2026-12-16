@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../core/audio/atc_sound_manager.dart';
+import '../../core/constants/app_strings.dart';
 import '../../core/theme/theme_provider.dart';
+import '../../presentation/widgets/app_logo_badge.dart';
 import '../../presentation/widgets/how_to_play_dialog.dart';
 import 'car_game_ui_kit.dart';
 
@@ -177,8 +179,8 @@ class _GameSettingsScreenState extends State<GameSettingsScreen> {
                       painter: const CartoonIconPainter(CartoonIconType.infoBubble),
                       onTap: () => _showInfoSheet(
                         title: 'CREDITS',
-                        body:
-                            'Route Command Arcade\n• Airplane ATC Radar Sim (100 Stages + Endless Classic)\n• Car Parking & Highway Rush (10s Multi-Entry + Puzzles)',
+                        body: AppStrings.creditsBody,
+                        showLogo: true,
                       ),
                     ),
                     CartoonDockItem(
@@ -220,7 +222,11 @@ class _GameSettingsScreenState extends State<GameSettingsScreen> {
     );
   }
 
-  void _showInfoSheet({required String title, required String body}) {
+  void _showInfoSheet({
+    required String title,
+    required String body,
+    bool showLogo = false,
+  }) {
     showDialog(
       context: context,
       builder: (ctx) => Dialog(
@@ -228,7 +234,7 @@ class _GameSettingsScreenState extends State<GameSettingsScreen> {
         child: Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: ArcadePalette.skyCanvasMid,
+            color: ArcadePalette.dialogSurface,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: ArcadePalette.inkStroke, width: 2.2),
             boxShadow: const [
@@ -238,6 +244,14 @@ class _GameSettingsScreenState extends State<GameSettingsScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (showLogo) ...[
+                const AppLogoBadge(
+                  size: 64,
+                  borderWidth: 2.6,
+                  shadowOffset: 4.0,
+                ),
+                const SizedBox(height: 12),
+              ],
               ComicOutlineText(title, fontSize: 20, strokeWidth: 3.8),
               const SizedBox(height: 10),
               Text(

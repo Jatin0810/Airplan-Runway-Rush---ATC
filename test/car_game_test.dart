@@ -123,8 +123,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Airplane Game'), findsOneWidget);
-        expect(find.text('Car Parking Game'), findsOneWidget);
+        expect(find.text('AIRPLANE\nGAME'), findsOneWidget);
+        expect(find.text('CAR PARKING\nGAME'), findsOneWidget);
 
         // Open Cartoon Settings from bottom dock, verify switches & restore muted state before back nav
         await tester.tap(find.text('SETTINGS'));
@@ -139,13 +139,15 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.byType(GameHubScreen), findsOneWidget);
 
-        await tester.tap(find.text('Car Parking Game'));
+        await tester.tap(find.text('CAR PARKING\nGAME'));
         await tester.pumpAndSettle();
         expect(find.byType(CarMainMenuScreen), findsOneWidget);
-        expect(find.text('HIGHWAY CROSSING RUSH'), findsOneWidget);
-        expect(find.text('PARKING PUZZLE (DRAW & START)'), findsOneWidget);
+        expect(find.text('SELECT GAME MODE'), findsOneWidget);
+        expect(find.text('HIGHWAY RUSH'), findsOneWidget);
+        expect(find.text('PARKING PUZZLE'), findsOneWidget);
+        expect(find.text('ENDLESS HIGHWAY'), findsOneWidget);
 
-        await tester.tap(find.text('SELECT CAR LEVELS'));
+        await tester.tap(find.byIcon(Icons.map_rounded));
         await tester.pumpAndSettle();
         expect(find.byType(CarLevelSelectScreen), findsOneWidget);
         expect(find.text('Highway 1: First Crossing'), findsOneWidget);
